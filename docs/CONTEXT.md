@@ -1,5 +1,10 @@
 # Context log (newest first)
 
+## 2026-12-12 00:36 EST - scheduled checks retargeted to MotorPrint
+- Scheduled task renamed "MotorPrint build checks and research"; same times (Sat 1:17, 4:17, 7:17 AM, 1:17 PM EST). Reads the MotorPrint plan, runs motor-core/backend/frontend tests if present, checks the 3 AM gate and tiers, and researches MediaPipe tapping accuracy, OFF/ON effect sizes, new competitors, pitch stats. Writes to branch `scheduled-checks` only.
+- Standing rule confirmed by user: update context (this file + docs) after every message.
+- Next: user starts building; move StayCovered `backend/` to `archive/` first.
+
 ## 2026-12-12 00:35 EST - docs synced to MotorPrint 2.0
 - CLAUDE.md rewritten for MotorPrint; new plan `docs/superpowers/plans/2026-12-12-motorprint.md` (contracts, API, tiers, schedule).
 - Old StayCovered Claude Doc marked as replaced. Strategy doc is the source of truth.
