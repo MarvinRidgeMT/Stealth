@@ -28,3 +28,28 @@ def test_dose_response_insufficient_data(client, patient):
 
 def test_dose_response_404(client):
     assert client.get("/api/patients/999999/dose-response").status_code == 404
+
+
+def test_dose_response_sparse_check_hours_do_not_crash():
+    """Checks clustered at a few hours make LOWESS return NaN on parts of the grid; must not raise."""
+    import math
+    import warnings
+    from datetime import datetime, timedelta
+
+    from app.dose_response import dose_response
+
+    base = datetime(2026, 11, 1, 8)
+    series, doses = [], []
+    for d in range(12):
+        dose = base + timedelta(days=d)
+        doses.append(dose)
+        for k, (h, idx) in enumerate(((1.5, 0.1), (1.75, 0.05), (4.5, -1.5), (5.0, -1.4))):
+            t = dose + timedelta(hours=h)
+            series.append({"session_id": d * 10 + k, "recorded_at": t.isoformat() + "Z", "kind": "quick", "index": idx})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        out = dose_response(series, doses, 0.5)
+    assert len(out["points"]) == 48
+    assert all(math.isfinite(c["fit"]) and math.isfinite(c["lo"]) and math.isfinite(c["hi"]) for c in out["curve"])
+    for k in ("time_to_on_h", "wearing_off_h"):
+        assert out[k] is None or 0 <= out[k] <= 6

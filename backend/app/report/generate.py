@@ -28,6 +28,8 @@ LABEL = {"rateHz": "tapping rate", "meanAmplitude": "mean tap amplitude", "ampli
          "decrementRatio": "amplitude decrement ratio (last third / first third)", "itiCV": "inter-tap interval CV"}
 UNIT = {"rateHz": "Hz", "meanAmplitude": "hand-scale units"}
 PCT = {"amplitudeCV", "decrementRatio", "itiCV"}
+PLAIN = {"meanAmplitude": "tap size", "amplitudeCV": "unevenness of tap size",
+         "decrementRatio": "ability to keep tap size up", "itiCV": "unevenness of tap rhythm"}
 
 
 def build_context(patient, summary: dict, dr: dict) -> dict:
@@ -42,6 +44,7 @@ def build_context(patient, summary: dict, dr: dict) -> dict:
         "mdc": summary.get("mdc", {}),
         "mdc_source": summary.get("mdc_source"),
         "changes": summary.get("changes", []),
+        "dose_matching": summary.get("dose_matching") or {"method": "none"},
         "any_sustained_change": any(c.get("exceeds_mdc") for c in summary.get("changes", [])),
         "index_mdc": summary.get("index_mdc"),
         "latest_index": series[-1]["index"] if series else None,
@@ -90,6 +93,10 @@ def template_claims(ctx: dict) -> list[dict]:
     if "rateHz" in B:
         add("patient", f"When you started, your {hw}hand tapped {base[h]['rateHz']:.1f} times per second.",
             f"baseline.{h}.rateHz")
+    matched = ctx.get("dose_matching", {}).get("method") == "on_window"
+    if matched:
+        add("patient", "To be fair, changes are measured only between checks taken at a similar time after "
+                       "your medication.", "dose_matching.method")
     for i, c in enumerate(changes):
         if c["hand"] == h and c["feature"] == "rateHz":
             if round(abs(c["delta"]), 1) == 0:
@@ -101,6 +108,11 @@ def template_claims(ctx: dict) -> list[dict]:
             add("patient", "This change is larger than normal day-to-day ups and downs, and it has lasted."
                 if c["exceeds_mdc"] else "This change is not larger than normal day-to-day ups and downs.",
                 f"changes.{i}.exceeds_mdc")
+    for i, c in enumerate(changes):
+        if c["exceeds_mdc"] and c["feature"] in PLAIN and c["delta"] != 0:
+            hand_w = "" if c["hand"] == "unspecified" else f"{c['hand']}-hand "
+            add("patient", f"Your {hand_w}{PLAIN[c['feature']]} is now {'higher' if c['delta'] > 0 else 'lower'} "
+                           f"than when you started, and this change has lasted.", f"changes.{i}.delta")
     if "decrementRatio" in L:
         add("patient", f"Near the end of a tapping test, your taps were {L['decrementRatio'] * 100:.0f}% "
                        f"as big as at the start.", f"latest.{h}.decrementRatio")
@@ -130,13 +142,23 @@ def template_claims(ctx: dict) -> list[dict]:
                 f"latest.{hand}.itiCV")
     if "rateHz" in ctx.get("mdc", {}):
         add("clinician", f"MDC95 for tapping rate: {ctx['mdc']['rateHz']:.2f} Hz ({src}).", "mdc.rateHz")
+    if matched:
+        add("clinician", "Change flags are dose-phase matched: baseline and follow-up checks are compared only "
+                         "within the same post-dose window (typical ON period).", "dose_matching.method")
+        add("clinician", f"Matched window starts {ctx['dose_matching']['window_h'][0]:.1f} h after the most recent "
+                         f"logged dose.", "dose_matching.window_h.0")
+        add("clinician", f"Matched window ends {ctx['dose_matching']['window_h'][1]:.1f} h after the most recent "
+                         f"logged dose.", "dose_matching.window_h.1")
+        add("clinician", f"Matched follow-up checks used for change flags: {ctx['dose_matching']['n_latest']}.",
+            "dose_matching.n_latest")
     flagged = [(i, c) for i, c in enumerate(changes) if c["exceeds_mdc"]]
     for i, c in flagged:
         f = c["feature"]
         mag, ok = _fmt_change(c, UNIT.get(f, "units"), f in PCT, 1 if f in PCT else 2)
         if ok:
-            add("clinician", f"{c['hand'].capitalize()}-hand {LABEL[f]}: {mag} than baseline; exceeds MDC95 and "
-                             f"is sustained on the robust two-week trend.", f"changes.{i}.delta")
+            when = " at a matched post-dose time" if matched else ""
+            add("clinician", f"{c['hand'].capitalize()}-hand {LABEL[f]}: {mag} than baseline{when}; exceeds MDC95 "
+                             f"and is sustained on the robust two-week trend.", f"changes.{i}.delta")
     if not flagged:
         add("clinician", "No feature change exceeds MDC95 with a sustained trend.", "any_sustained_change")
         ctx.setdefault("any_sustained_change", False)

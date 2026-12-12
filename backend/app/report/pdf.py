@@ -141,6 +141,7 @@ def build_pdf(patient, summary: dict, dr: dict, report: dict) -> bytes:
         story.append(t)
         story.append(Paragraph(f"<font size=7 color='{INK2}'>MDC95 source: {escape(str(summary.get('mdc_source')))}. "
                                "Sustained = latest and robust trend both differ from baseline by more than MDC95. "
+                               f"{escape(str((summary.get('dose_matching') or {}).get('note', '')))} "
                                "pts = percentage points."
                                "</font>", body))
     else:

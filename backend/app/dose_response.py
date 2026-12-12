@@ -65,22 +65,28 @@ def dose_response(index_series: list[dict], dose_times: list[datetime], index_md
     y = np.array([p["index"] for p in points])
     lo_h = np.ceil(x.min() / GRID_STEP) * GRID_STEP
     grid = np.round(np.arange(lo_h, x.max() + 1e-9, GRID_STEP), 2)
-    fit = _fit(x, y, grid)
     rng = np.random.default_rng(BOOT_SEED)
     boots = np.full((N_BOOT, len(grid)), np.nan)
-    fitted_at_x = _fit(x, y, x)
-    resid = y - fitted_at_x
-    # Guard: if a refit is numerically degenerate LOWESS returns NaN there; such grid points are skipped
-    # per resample (nanpercentile), never imputed.
+    # Guard: where checks cluster at a few hours, LOWESS is numerically degenerate on parts of the grid and
+    # returns NaN there. Such grid points are dropped from the curve (never imputed); bootstrap NaNs are
+    # skipped per resample (nanpercentile).
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
+        fit = _fit(x, y, grid)
+        fitted_at_x = _fit(x, y, x)
+        resid = np.where(np.isfinite(fitted_at_x), y - fitted_at_x, 0.0)
         for b in range(N_BOOT):
             boots[b] = _fit(x, fitted_at_x + rng.choice(resid, len(resid), replace=True), grid)
-    out["method"]["bootstrap_valid_min"] = int(np.isfinite(boots).sum(axis=0).min())
-    lo = np.minimum(np.nanpercentile(boots, 2.5, axis=0), fit)
-    hi = np.maximum(np.nanpercentile(boots, 97.5, axis=0), fit)
+        ok = np.isfinite(fit) & np.isfinite(boots).any(axis=0)
+        out["method"]["bootstrap_valid_min"] = int(np.isfinite(boots[:, ok]).sum(axis=0).min()) if ok.any() else 0
+        grid, fit, boots = grid[ok], fit[ok], boots[:, ok]
+        lo = np.minimum(np.nanpercentile(boots, 2.5, axis=0), fit) if ok.any() else fit
+        hi = np.maximum(np.nanpercentile(boots, 97.5, axis=0), fit) if ok.any() else fit
     out["curve"] = [{"h": float(g), "fit": round(float(f), 4), "lo": round(float(a), 4), "hi": round(float(c), 4)}
                     for g, f, a, c in zip(grid, fit, lo, hi)]
+    if len(grid) < 2:
+        out["note"] = "The fitted response could not be estimated from the current check times."
+        return out
 
     ip = int(np.argmax(fit))
     off_level = float(fit[: ip + 1].min())

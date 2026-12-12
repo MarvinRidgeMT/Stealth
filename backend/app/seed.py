@@ -1,11 +1,28 @@
 """Synthetic 2-week PD demo patient (features only; labeled "Synthetic demo data").
 
+GROUND TRUTH (what the change detector should and should not find; tests/test_seed_truth.py checks it
+over several random seeds):
+  * Right-hand tap amplitude truly declines by AMP_DECLINE = 30% over the 14 days, linearly in time and at
+    every dose phase (ON amplitude ~1.0 -> ~0.7 hand-scale units). The decline from the mean baseline
+    (days 0-2) to day 14 is ~0.28, above the amplitude MDC95 (0.22 with placeholder SEM), so it should
+    be flagged. (A 20% decline, ~0.18, would sit below MDC95 and is, by design, not detectable.)
+  * Right-hand tap rate has NO true trend: it varies only with the dose cycle (ON/OFF).
+  * The left hand has NO true trend in any feature (dose-cycle effects only).
+  * Rhythm/decrement features depend on the dose cycle only. amplitudeCV rises slightly as a mechanical
+    consequence of the smaller amplitude (fixed absolute tap noise), well below its MDC95.
+Noise levels are fixed model constants, not tuned per seed.
+
 Medication-response model (plausible, illustrative only): levodopa 3x/day at 08:00, 12:00, 16:00
-local (EST, UTC-5). Effect of a dose h hours later:
+local (EST, UTC-5, +-10 min). Effect of a dose h hours later:
     on(h) = sigmoid((h - 0.75) / 0.15) * (1 - sigmoid((h - 3.5) / 0.3))
-i.e. rises ~45 min after the dose, plateaus, wears off around 3-4 h. A mild linear decline over
-the 2 weeks is added. Tap events are generated from that state and features are computed from the
-events with the same code path as the real analysis, so every session is internally consistent.
+i.e. rises ~45 min after the dose, plateaus, wears off around 3-4 h.
+
+Schedule: 3 baseline full sessions (both hands) ~1.5 h after the morning dose on days 0-2; every day two
+right-hand quick checks at varied times across the dose cycle (so the dose-response curve is sampled) plus
+one routine two-hand check 1.25-2.75 h after a dose (inside the detector's matched ON window), so the
+dose-matched comparison has ~14+ follow-up checks per hand. Tap events are generated from that state and
+features are computed from the events with the same code path as the real analysis, so every session is
+internally consistent.
 """
 from datetime import datetime, timedelta, timezone
 import math
@@ -22,6 +39,8 @@ DOSE_HOURS = (8, 12, 16)
 FULL_DURATION_MS = 10_000
 QUICK_DURATION_MS = 20_000
 # hours after the reference dose at which quick checks are taken (cycled with day-dependent choice)
+AMP_DECLINE = 0.30  # true right-hand amplitude decline over DAYS (fraction); see GROUND TRUTH above
+ROUTINE_OFFSET_H = (1.25, 2.75)  # daily two-hand check, hours after a dose (inside the matched ON window)
 QUICK_OFFSETS_H = [0.2, 0.5, 0.8, 1.2, 1.6, 2.0, 2.5, 3.0, 3.5, 3.9, 4.3, 5.0]
 
 
@@ -37,9 +56,11 @@ def on_level(hours_since_dose: float | None) -> float:
 
 
 def _session_features(rng: np.random.Generator, on: float, day_frac: float, duration_ms: int, hand: str):
+    """day_frac: elapsed fraction of the 14 days (0..1). Only the right-hand amplitude depends on it."""
     side = 0.92 if hand == "left" else 1.0  # left hand slightly more affected
-    rate = (2.1 + 1.4 * on - 0.25 * day_frac) * side + rng.normal(0, 0.07)
-    amp = (0.62 + 0.38 * on - 0.08 * day_frac) * side + rng.normal(0, 0.025)
+    trend = (1 - AMP_DECLINE * day_frac) if hand == "right" else 1.0
+    rate = (2.1 + 1.4 * on) * side + rng.normal(0, 0.07)
+    amp = (0.62 + 0.38 * on) * side * trend + rng.normal(0, 0.025)
     decrement = 0.012 * (1 - on) + 0.002  # fractional amplitude loss per tap, worse when OFF
     jitter = 0.12 - 0.07 * on
     times, amps, t = [], [], 120.0 + rng.uniform(0, 60)
@@ -70,15 +91,18 @@ def _session_features(rng: np.random.Generator, on: float, day_frac: float, dura
             "events": [{"t": a, "amplitude": b} for a, b in zip(times, amps)], "series": series}
 
 
-def build_demo(now: datetime | None = None) -> dict:
+def build_demo(now: datetime | None = None, seed: int = SEED) -> dict:
     """Returns {patient, doses:[datetime], sessions:[{kind, recorded_at, analyses}]} (naive UTC)."""
-    rng = np.random.default_rng(SEED)
+    rng = np.random.default_rng(seed)
     now = now or datetime.now(timezone.utc)
     end_local_day = (now + LOCAL_OFFSET).date()  # today (local); data covers the 14 days before
     start_local = datetime(end_local_day.year, end_local_day.month, end_local_day.day) - timedelta(days=DAYS)
 
     def to_utc(local: datetime) -> datetime:
         return local - LOCAL_OFFSET
+
+    def frac(local: datetime) -> float:
+        return min(1.0, max(0.0, (local - start_local).total_seconds() / (DAYS * 86400)))
 
     doses_local = [start_local + timedelta(days=d, hours=h, minutes=int(rng.integers(-10, 11)))
                    for d in range(DAYS) for h in DOSE_HOURS]
@@ -87,12 +111,15 @@ def build_demo(now: datetime | None = None) -> dict:
         prev = [d for d in doses_local if d <= local]
         return (local - max(prev)).total_seconds() / 3600 if prev else None
 
+    def session(kind, when, hands, duration):
+        on = on_level(hours_since(when))
+        return {"kind": kind, "recorded_at": to_utc(when),
+                "analyses": [_session_features(rng, on, frac(when), duration, h) for h in hands]}
+
     sessions = []
     for d in range(3):  # baseline full sessions, ON state ~1.5 h after the morning dose
         when = doses_local[d * 3] + timedelta(hours=1.5, minutes=int(rng.integers(0, 20)))
-        on, frac = on_level(hours_since(when)), d / (DAYS - 1)
-        sessions.append({"kind": "full", "recorded_at": to_utc(when),
-                         "analyses": [_session_features(rng, on, frac, FULL_DURATION_MS, h) for h in ("right", "left")]})
+        sessions.append(session("full", when, ("right", "left"), FULL_DURATION_MS))
     for d in range(DAYS):
         picks = rng.choice(len(QUICK_OFFSETS_H), size=2, replace=False)
         for j, pi in enumerate(sorted(picks)):
@@ -101,9 +128,11 @@ def build_demo(now: datetime | None = None) -> dict:
             when = doses_local[d * 3 + dose_idx] + timedelta(hours=off)
             if d == 0 and j == 0:  # one pre-dose morning check (overnight OFF)
                 when = doses_local[0] - timedelta(minutes=40)
-            on, frac = on_level(hours_since(when)), d / (DAYS - 1)
-            sessions.append({"kind": "quick", "recorded_at": to_utc(when),
-                             "analyses": [_session_features(rng, on, frac, QUICK_DURATION_MS, "right")]})
+            sessions.append(session("quick", when, ("right",), QUICK_DURATION_MS))
+        # routine two-hand check inside the ON window
+        when = doses_local[d * 3 + int(rng.integers(0, 3))] + timedelta(hours=float(rng.uniform(*ROUTINE_OFFSET_H)))
+        sessions.append(session("quick", when, ("right", "left"), QUICK_DURATION_MS))
+    sessions.sort(key=lambda s: s["recorded_at"])
     return {
         "patient": {"display_name": f"Alex Rivera ({SYNTHETIC_LABEL})", "condition": "PD", "language": "en", "synthetic": True},
         "doses": [to_utc(x) for x in doses_local],

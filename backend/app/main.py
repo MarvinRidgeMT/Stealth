@@ -98,7 +98,8 @@ def list_doses(pid: int, db: DBSession = Depends(get_db)):
 
 def _summary(db: DBSession, pid: int) -> dict:
     pool = db.query(models.Session).filter_by(kind="retest").all()
-    return build_summary(db.query(models.Session).filter_by(patient_id=pid).all(), retest_pool=pool)
+    doses = [d.taken_at for d in db.query(models.Dose).filter_by(patient_id=pid).all()]
+    return build_summary(db.query(models.Session).filter_by(patient_id=pid).all(), retest_pool=pool, doses=doses)
 
 
 def _dose_response(db: DBSession, pid: int, s: dict) -> dict:
