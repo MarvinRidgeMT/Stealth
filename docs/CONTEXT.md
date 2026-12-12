@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 01:25 EST - motor-core + backend verified and committed; Tier 2/3 agents running
+- **User:** asleep since 01:14; asked lead to keep going on autopilot and cover everything.
+- **Verified (lead re-ran independent oracles):** motor-core 26 tests + 15-check ground-truth oracle + tsc + 7 tap fixtures; backend 33 tests + API oracle (incl. 600-point cap, cascade delete, synthetic seed with 31 sessions). TS vs Python tap features match exactly on 7 fixtures (PARITY_OK 7).
+- **Contract change:** `Analysis.hand?: "left" | "right"` (backend summaries are per hand); `analyze()` fills it.
+- **Running now:** backend Tier 2 (MDC change detector with sustained-trend rule, dose-response LOWESS + bootstrap band, verified report with LLM or template fallback, PDF, FHIR, /api/validation); motor-core Tier 3 (open-close, pronation, tremor PSD, pa-ta-ka voice, synthetic benchmark -> `fixtures/benchmark.json`). Frontend Tier 1 agent still running; frontend Tier 2+3 starts after it.
+- **3 AM go/no-go:** can't be run without Anish's webcam. Lead keeps building MotorPrint (no switch to backup) and leaves the decision for Anish when he wakes; see the "When you wake up" checklist in the next entries.
+
 ## 2026-12-12 01:15 EST - Tier 1 build started: 3 parallel agents
 - **Running now (background, Opus):** motor-core vision pipeline (`packages/motor-core/**`, `fixtures/**`), FastAPI backend (`backend/**`), Next.js UI (`frontend/**`). Sub-agents don't commit; lead integrates.
 - **Contract additions:** motor-core also exports `computeQuality` and `TapStream` (live incremental tap counter for /test); fixtures are `{recording, expected}`; backend mirror `backend/app/features/tap.py`; motor-core documents constants in `packages/motor-core/ALGORITHM.md` for the Python mirror; backend rejects series > 600 points.
