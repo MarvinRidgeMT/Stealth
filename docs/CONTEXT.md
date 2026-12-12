@@ -1,5 +1,18 @@
 # Context log (newest first)
 
+## 2026-12-12 04:50 EST - build complete pending human steps; WAKE-UP CHECKLIST
+- **State:** all planned Tier 1-3 features built, independently reviewed (19 findings), fixed, re-reviewed (5 new issues), fixed again. Lead re-ran every gate: 45 of 46 met. The 1 unmet is the webcam go/no-go, which needs Anish.
+- **Measured now:** 265 tests (motor-core 70, backend 164, frontend 31); TS/Python tap parity exact on 7 fixtures; e2e smoke `bash e2e/run.sh` passes (~1 min); synthetic benchmark exact at 30/60 fps, 15 fps undercounts fast tapping (app requires >= 20 fps); demo seed: ON 0.5 h, wearing-off 3.8 h, only right-hand tap size flagged (the seeded true change), 25/25 report claims verified, true change recovered in 49/50 seeds with 0 false flags.
+- **Security model (hackathon):** patient id = random 32-hex capability; no public list; synthetic patient read-only; 1 MB body cap; LLM only via explicit regenerate (rate-limited). See backend/README "Hackathon security limits".
+- **WAKE-UP CHECKLIST (Anish):**
+  1. `git pull`, then README "Run it locally" (backend :8000 + frontend :3000). Old local DBs are renamed `*.legacy-<epoch>`; click Demo to re-seed.
+  2. **Go/no-go:** http://localhost:3000/test, 3 takes x 10 s, count taps yourself; app within +/-1 = GO. Also do one take with each hand and check the result says the right hand (R10, unverifiable without a real hand).
+  3. Try /exam once end to end (camera + mic) on a laptop and a phone.
+  4. Decide: set `ANTHROPIC_API_KEY`? Template report is fully verified without it; AI path is only used via "Regenerate with AI". Leaving it unset is the safest demo.
+  5. Deploy at ~noon: `deploy/CHECKLIST.md` (Render blueprint `render.yaml` + Vercel with root `frontend`, include files outside root). Needs your accounts.
+  6. Validation recordings: `scripts/validation/README.md` (240 fps slow-mo vs webcam, 5x test-retest per person), then fill the TO FILL rows in `docs/submission/devpost.md`.
+  7. Video: `docs/submission/demo-script.md` (3:00). Submit by 4:30 PM.
+
 ## 2026-12-12 03:55 EST - review fixes landed; integration green; re-review + e2e smoke running
 - **Committed + verified (lead re-ran gates):** backend fixes (113 tests: random 32-hex patient ids, no public list, synthetic patient read-only, seed reuse, quality-failed takes excluded, NaN/1 MB/field caps, hardened verifier, LLM only via POST .../report/regenerate with 429 + Retry-After exposed) and frontend fixes (30 unit tests; /exam Start waits for camera — lead re-ran the fake-camera browser test; stale/synthetic id recovery; full ES/HI incl. disclaimer; offline de-dup; handedness from the selected hand; axe 0 violations on main pages; SW caches no patient data).
 - **Integration:** TS/Python parity PASS; all suites + build PASS. Devpost test counts updated (213 tests).
