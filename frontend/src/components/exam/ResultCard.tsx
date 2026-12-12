@@ -1,0 +1,134 @@
+"use client";
+import type { Analysis, TapFeatures } from "@motorprint/core";
+import { Disclaimer } from "@/components/Disclaimer";
+import { fmt, tapFeatures } from "@/lib/format";
+import type { ReactNode } from "react";
+
+function Measure({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-3">
+      <dt className="text-[0.95rem] text-slate">{label}</dt>
+      <dd className="font-mono text-3xl font-medium text-ink">{value}</dd>
+      <dd className="text-[0.95rem] text-slate">{note}</dd>
+    </div>
+  );
+}
+
+const MIN_TAPS = 3;
+
+function rhythmNote(f: TapFeatures) {
+  if (f.tapCount < MIN_TAPS || !Number.isFinite(f.itiCV)) return "Not enough taps to judge the rhythm.";
+  return `The gap between taps varied by about ${fmt.pct(f.itiCV)}. Lower means a steadier rhythm.`;
+}
+
+function sizeNote(f: TapFeatures) {
+  if (f.tapCount < MIN_TAPS || !Number.isFinite(f.decrementRatio)) return "Not enough taps to compare first and last.";
+  const r = f.decrementRatio;
+  const pct = Math.round(r * 100);
+  if (pct >= 95 && pct <= 105) return "Your last taps were about the same size as your first taps.";
+  return pct < 100
+    ? `Your last taps were about ${pct}% of the size of your first taps.`
+    : `Your last taps were about ${pct}% of the size of your first taps, so they got bigger.`;
+}
+
+export function SeriesSketch({ analysis }: { analysis: Analysis }) {
+  const { t, v } = analysis.series ?? { t: [], v: [] };
+  if (!t?.length || t.length !== v.length) return null;
+  const W = 600;
+  const H = 120;
+  const t0 = t[0];
+  const t1 = t[t.length - 1] || t0 + 1;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const val of v) {
+    if (Number.isFinite(val)) {
+      lo = Math.min(lo, val);
+      hi = Math.max(hi, val);
+    }
+  }
+  if (!Number.isFinite(lo) || hi === lo) return null;
+  const X = (tt: number) => 4 + ((tt - t0) / (t1 - t0)) * (W - 8);
+  const Y = (vv: number) => H - 6 - ((vv - lo) / (hi - lo)) * (H - 20);
+  const d = t
+    .map((tt, i) => (Number.isFinite(v[i]) ? `${X(tt).toFixed(1)},${Y(v[i]).toFixed(1)}` : null))
+    .filter(Boolean)
+    .join(" L");
+  return (
+    <figure className="on-panel rounded-[var(--radius-control)] bg-panel p-3">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Recorded thumb and index finger distance with ${analysis.events.length} taps marked`}>
+        {analysis.events.map((e, i) => (
+          <line key={i} x1={X(e.t)} x2={X(e.t)} y1={2} y2={H - 2} stroke="#e0a526" strokeOpacity="0.35" />
+        ))}
+        <path d={`M${d}`} fill="none" stroke="#e0a526" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+      <figcaption className="mt-1 text-sm text-white/75">Thumb–index distance during the test. Lines mark counted taps.</figcaption>
+    </figure>
+  );
+}
+
+export function ResultCard({
+  analysis,
+  handLabel,
+  actions,
+}: {
+  analysis: Analysis;
+  handLabel: string;
+  actions?: ReactNode;
+}) {
+  const f = tapFeatures(analysis);
+  const q = analysis.quality;
+  return (
+    <section aria-labelledby="result-title" className="flex flex-col gap-6 rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7">
+      <div className="flex flex-col gap-1">
+        <h2 id="result-title" tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">
+          Your result, {handLabel}
+        </h2>
+        <p className="text-slate">These are measurements of movement, not a score or a diagnosis.</p>
+      </div>
+
+      {!q.ok ? (
+        <div className="rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3">
+          <p className="font-semibold">This recording may be less accurate.</p>
+          <ul className="mt-1 list-disc pl-5 text-[0.95rem]">
+            {(q.reasons.length ? q.reasons : ["The camera view was not ideal."]).map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {f ? (
+        <dl className="grid gap-5 sm:grid-cols-2">
+          <Measure label="Taps counted" value={String(f.tapCount)} note={`${fmt.num(f.rateHz)} taps per second on average.`} />
+          <Measure
+            label="Speed"
+            value={`${fmt.num(f.rateHz)}/s`}
+            note={
+              f.hesitations > 0
+                ? `${f.hesitations} pause${f.hesitations === 1 ? "" : "s"} or hesitation${f.hesitations === 1 ? "" : "s"} noticed.`
+                : "No pauses or hesitations noticed."
+            }
+          />
+          <Measure label="Rhythm regularity" value={f.tapCount < MIN_TAPS ? "–" : fmt.pct(f.itiCV)} note={rhythmNote(f)} />
+          <Measure
+            label="Change in tap size, per tap"
+            value={f.tapCount < MIN_TAPS ? "–" : fmt.signedPct(f.decrementSlopePct)}
+            note={sizeNote(f)}
+          />
+        </dl>
+      ) : (
+        <p>This test type does not have a tapping summary.</p>
+      )}
+
+      <SeriesSketch analysis={analysis} />
+
+      <p className="text-[0.95rem] text-slate">
+        Recording quality: {Math.round(q.fps)} frames a second, hand in view {fmt.pct(q.coverage)} of the time.
+      </p>
+
+      {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
+
+      <Disclaimer />
+    </section>
+  );
+}

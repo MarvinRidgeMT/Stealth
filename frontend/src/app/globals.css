@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/*
+  MotorPrint tokens.
+  paper   #F4F7F6  cool clinical paper (page)
+  ink     #10323A  deep lagoon (text, instrument panel)
+  slate   #4A6168  secondary text (7.0:1 on paper)
+  line    #CBD8D6  hairlines / borders
+  teal    #0E6E66  actions (white text 5.9:1)
+  signal  #E0A526  marigold: live trace + tap count only (on ink 7.4:1)
+  alert   #A1341F  errors (6.3:1 on paper)
+*/
+@theme {
+  --color-paper: #f4f7f6;
+  --color-card: #ffffff;
+  --color-ink: #10323a;
+  --color-panel: #0c2a31;
+  --color-slate: #4a6168;
+  --color-line: #cbd8d6;
+  --color-teal: #0e6e66;
+  --color-teal-deep: #0a524c;
+  --color-mist: #e3eeec;
+  --color-signal: #e0a526;
+  --color-signal-soft: #f6e6bd;
+  --color-alert: #a1341f;
+  --color-alert-soft: #f8e4df;
+
+  --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  --radius-panel: 1.25rem;
+  --radius-control: 0.75rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    font-feature-settings: "kern";
+  }
+  h1, h2, h3 {
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .on-panel :focus-visible { outline-color: var(--color-signal); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hero trace draws itself once on load. */
+@keyframes trace-draw {
+  from { stroke-dashoffset: var(--len, 2400); }
+  to { stroke-dashoffset: 0; }
+}
+.trace-draw {
+  stroke-dasharray: var(--len, 2400);
+  animation: trace-draw 2.6s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both;
+}
+@keyframes tick-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.tick-in { animation: tick-in 0.3s ease-out both; }
+
+@keyframes count-pop {
+  0% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.count-pop { animation: count-pop 0.18s ease-out; }
