@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 02:05 EST - Tier 1 + most of Tier 2/3 landed; README with run steps
+- **Committed and verified by lead re-runs:** frontend Tier 1 (build + lint + 12-point static oracle; headless Chrome with fake camera ran the full /test flow; save-to-record works against the live backend); motor-core Tier 3 (70 tests; tremor, open-close, pronation, voice oracle); backend Tier 2 (67 tests; ON 0.7 h, wearing-off 3.8 h on the seed; 22/22 report claims verified; PDF; FHIR; validation). TS/Python parity still exact.
+- **Finding fixed in flight:** demo change flags were mostly caused by dose timing (ON baseline vs checks anywhere in the dose cycle). Agent now adding dose-phase-matched comparison with a seeded ground truth (right-hand amplitude truly declines; rate and left hand don't) and a lead oracle that requires exactly that to be recovered.
+- **Running:** frontend Tier 2+3 (full multi-task exam with voice, EN/ES/HI speech, dose log, dashboard flags, dose-response chart, verified report page, PWA/offline); backend dose-matching fix.
+- **Benchmark:** 30/60 fps exact; 15 fps undercounts fast tapping (MAE 5.3 at 15 fps) -> app requires >= 20 fps.
+- **When Anish wakes up (needs him):** (1) `git pull`, follow README "Run it locally", open http://localhost:3000/test, do 3 takes of 10 s tapping while counting taps yourself; app count within +/-1 = go. (2) Optional: set `ANTHROPIC_API_KEY` in backend env for LLM-written report claims (template works without it). (3) Decide deploy accounts (Vercel + Render/Fly). (4) Record 240 fps slow-mo + test-retest takes for validation.
+
 ## 2026-12-12 01:25 EST - motor-core + backend verified and committed; Tier 2/3 agents running
 - **User:** asleep since 01:14; asked lead to keep going on autopilot and cover everything.
 - **Verified (lead re-ran independent oracles):** motor-core 26 tests + 15-check ground-truth oracle + tsc + 7 tap fixtures; backend 33 tests + API oracle (incl. 600-point cap, cascade delete, synthetic seed with 31 sessions). TS vs Python tap features match exactly on 7 fixtures (PARITY_OK 7).
