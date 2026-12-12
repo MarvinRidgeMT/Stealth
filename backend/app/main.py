@@ -81,7 +81,7 @@ async def _too_large(scope, receive, send):
 
 app = FastAPI(title="MotorPrint API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=True,
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"], expose_headers=["Retry-After"])
 app.add_middleware(BodySizeLimit)
 
 

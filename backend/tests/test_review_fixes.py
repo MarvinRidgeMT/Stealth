@@ -313,3 +313,9 @@ def test_body_size_limit_413_without_content_length(client, patient):
     r = client.post(f"/api/patients/{patient['id']}/sessions", content=chunks(),
                     headers={"content-type": "application/json"})
     assert r.status_code == 413
+
+
+def test_cors_exposes_retry_after(client):
+    r = client.options("/api/health", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"})
+    g = client.get("/api/health", headers={"Origin": "http://localhost:3000"})
+    assert "retry-after" in g.headers.get("access-control-expose-headers", "").lower()
