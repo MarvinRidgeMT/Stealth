@@ -1,0 +1,252 @@
+"""Verified report generation.
+
+build_context(patient, summary, dose_response) -> the JSON the verifier (and the LLM) see. It holds no name.
+build_report(ctx, llm=None):
+  - llm: callable(prompt:str) -> str. Defaults to Claude when ANTHROPIC_API_KEY is set and the `anthropic`
+    package is installed. The model gets ONLY the context JSON and must return JSON claims tagged with a
+    feature path. Claims are verified; on any failure we regenerate with the failure reasons (max 2 retries),
+    then fall back to the deterministic template generator.
+  - Summaries are composed ONLY from verified claims (prefixed "Synthetic demo data." for synthetic patients).
+    The exact disclaimer is returned in `disclaimer` and must be rendered by every client.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+
+from ..schemas import DISCLAIMER, SYNTHETIC_LABEL
+from .verifier import verify_claims
+
+MODEL = "claude-sonnet-5-5"
+MAX_RETRIES = 2
+MIN_LLM_CLAIMS_PER_AUDIENCE = 3
+AUDIENCES = ("patient", "clinician")
+
+LABEL = {"rateHz": "tapping rate", "meanAmplitude": "mean tap amplitude", "amplitudeCV": "amplitude CV",
+         "decrementRatio": "amplitude decrement ratio (last third / first third)", "itiCV": "inter-tap interval CV"}
+UNIT = {"rateHz": "Hz", "meanAmplitude": "hand-scale units"}
+PCT = {"amplitudeCV", "decrementRatio", "itiCV"}
+
+
+def build_context(patient, summary: dict, dr: dict) -> dict:
+    latest = {h: {k: v for k, v in f.items() if k != "session_id"} for h, f in summary.get("latest", {}).items()}
+    series = [e for e in summary.get("index_series", []) if e.get("index") is not None]
+    return {
+        "patient": {"synthetic": bool(getattr(patient, "synthetic", False)),
+                    "condition": getattr(patient, "condition", None)},
+        "n_sessions": len(summary.get("index_series", [])),
+        "baseline": summary.get("baseline", {}),
+        "latest": latest,
+        "mdc": summary.get("mdc", {}),
+        "mdc_source": summary.get("mdc_source"),
+        "changes": summary.get("changes", []),
+        "any_sustained_change": any(c.get("exceeds_mdc") for c in summary.get("changes", [])),
+        "index_mdc": summary.get("index_mdc"),
+        "latest_index": series[-1]["index"] if series else None,
+        "dose_response": {k: dr.get(k) for k in ("time_to_on_h", "wearing_off_h", "peak_h")}
+                         | {"n_points": len(dr.get("points", []))},
+        # hours between the most recent logged dose and the latest check (null if no dose within 6 h):
+        # lets readers see whether the latest check was likely taken in an ON or OFF period.
+        "latest_hours_since_dose": next((p["hours_since_dose"] for p in dr.get("points", [])
+                                         if series and p["session_id"] == series[-1]["session_id"]), None),
+    }
+
+
+# ---------------------------------------------------------------- template generator
+def _fmt_change(c: dict, unit_word: str, pct: bool, decimals: int) -> tuple[str, bool]:
+    mag = abs(c["delta"]) * (100 if pct else 1)
+    if round(mag, decimals) == 0:
+        return "", False
+    word = "higher" if c["delta"] > 0 else "lower"
+    return (f"{mag:.{decimals}f}{' percentage points' if pct else ' ' + unit_word} {word}"), True
+
+
+def template_claims(ctx: dict) -> list[dict]:
+    claims: list[dict] = []
+
+    def add(aud, text, feature):
+        claims.append({"audience": aud, "text": text, "feature": feature})
+
+    latest, base, changes = ctx.get("latest", {}), ctx.get("baseline", {}), ctx.get("changes", [])
+    hands = [h for h in ("right", "left", "unspecified") if h in latest]
+    dr = ctx.get("dose_response", {})
+    n = ctx.get("n_sessions", 0)
+
+    if not hands:
+        add("patient", "No movement checks have been recorded yet.", "latest_index")
+        add("clinician", "No finger-tapping sessions recorded yet; no baseline is available.", "latest_index")
+        return claims
+
+    # ---- patient (plain language)
+    h = hands[0]
+    hw = "" if h == "unspecified" else f"{h} "
+    add("patient", f"This report looks at {n} movement checks.", "n_sessions")
+    L, B = latest[h], base.get(h, {})
+    if "rateHz" in L:
+        add("patient", f"In your most recent check, your {hw}hand tapped {L['rateHz']:.1f} times per second.",
+            f"latest.{h}.rateHz")
+    if "rateHz" in B:
+        add("patient", f"When you started, your {hw}hand tapped {base[h]['rateHz']:.1f} times per second.",
+            f"baseline.{h}.rateHz")
+    for i, c in enumerate(changes):
+        if c["hand"] == h and c["feature"] == "rateHz":
+            if round(abs(c["delta"]), 1) == 0:
+                add("patient", "Your tapping speed is about the same as when you started.", f"changes.{i}.delta")
+            else:
+                add("patient", f"Your {hw}hand now taps {abs(c['delta']):.1f} times per second "
+                               f"{'faster' if c['delta'] > 0 else 'slower'} than when you started.",
+                    f"changes.{i}.delta")
+            add("patient", "This change is larger than normal day-to-day ups and downs, and it has lasted."
+                if c["exceeds_mdc"] else "This change is not larger than normal day-to-day ups and downs.",
+                f"changes.{i}.exceeds_mdc")
+    if "decrementRatio" in L:
+        add("patient", f"Near the end of a tapping test, your taps were {L['decrementRatio'] * 100:.0f}% "
+                       f"as big as at the start.", f"latest.{h}.decrementRatio")
+    if dr.get("time_to_on_h") is not None:
+        add("patient", f"After a dose, your movement usually gets better in about "
+                       f"{dr['time_to_on_h'] * 60:.0f} minutes.", "dose_response.time_to_on_h")
+    else:
+        add("patient", "There are not enough checks yet to show how your movement changes after a dose.",
+            "dose_response.time_to_on_h")
+    if dr.get("wearing_off_h") is not None:
+        add("patient", f"The improvement usually fades about {dr['wearing_off_h']:.1f} hours after a dose.",
+            "dose_response.wearing_off_h")
+
+    # ---- clinician
+    # no digits in prose other than the referenced value: the verifier reads every number
+    src = {"test_retest": "SEM from this patient's test-retest ICC", "test_retest_pooled": "SEM from pooled test-retest ICC",
+           "placeholder": "placeholder SEM pending test-retest data"}.get(ctx.get("mdc_source"), "unknown SEM source")
+    for hand in hands:
+        L, B = latest[hand], base.get(hand, {})
+        if "rateHz" in L:
+            add("clinician", f"Latest {hand}-hand tapping rate: {L['rateHz']:.2f} Hz.", f"latest.{hand}.rateHz")
+        if "rateHz" in B:
+            add("clinician", f"Baseline {hand}-hand tapping rate (mean of first full sessions): "
+                             f"{B['rateHz']:.2f} Hz.", f"baseline.{hand}.rateHz")
+        if "itiCV" in L:
+            add("clinician", f"Latest {hand}-hand inter-tap interval CV: {L['itiCV'] * 100:.1f}%.",
+                f"latest.{hand}.itiCV")
+    if "rateHz" in ctx.get("mdc", {}):
+        add("clinician", f"MDC95 for tapping rate: {ctx['mdc']['rateHz']:.2f} Hz ({src}).", "mdc.rateHz")
+    flagged = [(i, c) for i, c in enumerate(changes) if c["exceeds_mdc"]]
+    for i, c in flagged:
+        f = c["feature"]
+        mag, ok = _fmt_change(c, UNIT.get(f, "units"), f in PCT, 1 if f in PCT else 2)
+        if ok:
+            add("clinician", f"{c['hand'].capitalize()}-hand {LABEL[f]}: {mag} than baseline; exceeds MDC95 and "
+                             f"is sustained on the robust two-week trend.", f"changes.{i}.delta")
+    if not flagged:
+        add("clinician", "No feature change exceeds MDC95 with a sustained trend.", "any_sustained_change")
+        ctx.setdefault("any_sustained_change", False)
+    if ctx.get("latest_hours_since_dose") is not None:
+        add("clinician", f"Latest check was taken {ctx['latest_hours_since_dose']:.1f} h after the most recent "
+                         f"logged dose.", "latest_hours_since_dose")
+    if dr.get("time_to_on_h") is not None:
+        add("clinician", f"Estimated time to ON (LOWESS fit crosses OFF level + index MDC95): "
+                         f"{dr['time_to_on_h']:.1f} h post-dose.", "dose_response.time_to_on_h")
+    if dr.get("wearing_off_h") is not None:
+        add("clinician", f"Estimated wearing-off: {dr['wearing_off_h']:.1f} h post-dose.", "dose_response.wearing_off_h")
+    if dr.get("time_to_on_h") is None and dr.get("wearing_off_h") is None:
+        add("clinician", "Dose-response timing not determinable from current data.", "dose_response.time_to_on_h")
+    return claims
+
+
+# ---------------------------------------------------------------- LLM generator
+SYSTEM = (
+    "You write short movement-measurement summaries for MotorPrint. You receive ONLY a JSON summary of "
+    "finger-tapping features. Rules: never diagnose, never name a disease the person has, never mention "
+    "clinical rating scales or scores, never give medication or dose advice. Every claim must reference exactly "
+    "one value in the JSON by a dotted path (e.g. latest.right.rateHz, changes.0.delta, "
+    "dose_response.wearing_off_h); every number in the claim must be that value (rounded), percent only for "
+    "ratios, minutes only for *_h values. Use faster/slower/higher/lower only for change values and match the "
+    "sign. Write numbers only for the referenced value (no counts of days, no other figures). Patient claims: "
+    "plain language, grade 6 reading level. Clinician claims: concise, technical. Return ONLY JSON: "
+    '{"claims":[{"audience":"patient"|"clinician","text":"...","feature":"path"}]} with 5-8 claims per audience.'
+)
+
+
+def anthropic_llm():
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return None
+    try:
+        import anthropic
+    except ImportError:
+        return None
+    client = anthropic.Anthropic(timeout=40.0, max_retries=1)
+
+    def call(prompt: str) -> str:
+        msg = client.messages.create(model=MODEL, max_tokens=2000, system=SYSTEM,
+                                     messages=[{"role": "user", "content": prompt}])
+        return "".join(getattr(b, "text", "") for b in msg.content)
+    return call
+
+
+def _parse(raw: str) -> list[dict]:
+    m = re.search(r"\{.*\}", raw, re.S)
+    data = json.loads(m.group(0) if m else raw)
+    claims = data.get("claims", [])
+    return [{"audience": c.get("audience") if c.get("audience") in AUDIENCES else "clinician",
+             "text": str(c.get("text", "")), "feature": str(c.get("feature", ""))} for c in claims if isinstance(c, dict)]
+
+
+def verify_all(ctx: dict, claims: list[dict]) -> list[dict]:
+    return verify_claims(ctx, claims)
+
+
+def _acceptable(verified: list[dict]) -> bool:
+    return (bool(verified) and all(c["verified"] for c in verified)
+            and all(sum(c["audience"] == a for c in verified) >= MIN_LLM_CLAIMS_PER_AUDIENCE for a in AUDIENCES))
+
+
+def render(ctx: dict, verified: list[dict], generated_by: str) -> dict:
+    synthetic = bool(ctx.get("patient", {}).get("synthetic"))
+    prefix = f"{SYNTHETIC_LABEL}. " if synthetic else ""
+
+    def summary(aud):
+        body = " ".join(c["text"].strip() for c in verified if c["audience"] == aud and c["verified"])
+        tail = " Share these results with your clinician." if aud == "patient" else ""
+        # The disclaimer is returned in its own field (and shown by every client): it contains the word
+        # "diagnose", so it is kept out of the verified prose that is scanned for banned phrases.
+        return f"{prefix}{body}{tail}".strip()
+
+    out = {"summary_patient": summary("patient"), "summary_clinician": summary("clinician"), "claims": verified,
+           "verified_count": sum(c["verified"] for c in verified), "total_claims": len(verified),
+           "disclaimer": DISCLAIMER, "generated_by": generated_by,
+           "synthetic_label": SYNTHETIC_LABEL if synthetic else None}
+    return out
+
+
+_CACHE: dict[str, dict] = {}
+
+
+def build_report(ctx: dict, llm=None) -> dict:
+    use_default = llm is None
+    llm = llm or anthropic_llm()
+    key = hashlib.sha256(json.dumps(ctx, sort_keys=True, default=str).encode()).hexdigest()
+    if use_default and llm is not None and key in _CACHE:
+        return _CACHE[key]
+    attempts = []
+    if llm is not None:
+        prompt = json.dumps(ctx, default=str)
+        for attempt in range(1 + MAX_RETRIES):
+            try:
+                verified = verify_all(ctx, _parse(llm(prompt)))
+            except Exception as e:  # network, parse or schema errors -> retry, then template
+                attempts.append(f"attempt {attempt + 1}: {type(e).__name__}")
+                continue
+            if _acceptable(verified):
+                out = render(ctx, verified, "llm")
+                out["attempts"] = attempt + 1
+                if use_default:
+                    _CACHE[key] = out
+                return out
+            bad = [f"- {c['text']!r} ({c['feature']}): {c['reason']}" for c in verified if not c["verified"]]
+            attempts.append(f"attempt {attempt + 1}: {len(bad)} unverified claims")
+            prompt = (json.dumps(ctx, default=str) + "\n\nYour previous claims failed verification:\n"
+                      + "\n".join(bad[:20] or ["- too few claims per audience"]) + "\nFix them and return JSON only.")
+    out = render(ctx, verify_all(ctx, template_claims(ctx)), "template")
+    if attempts:
+        out["llm_attempts"] = attempts
+    return out

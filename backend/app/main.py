@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 
+from fastapi.responses import Response
+
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session as DBSession
@@ -9,7 +11,12 @@ from .config import cors_origins
 from .db import Base, engine, get_db
 from .schemas import (DoseIn, DoseOut, PatientIn, PatientOut, SessionIn, SessionOut, to_utc_naive)
 from .seed import build_demo
+from .dose_response import dose_response as compute_dose_response
+from .fhir import build_bundle
+from .report.generate import build_context, build_report
+from .report.pdf import build_pdf
 from .summary import build_summary
+from . import validation as validation_mod
 
 
 @asynccontextmanager
@@ -89,10 +96,58 @@ def list_doses(pid: int, db: DBSession = Depends(get_db)):
     return db.query(models.Dose).filter_by(patient_id=pid).order_by(models.Dose.taken_at.desc()).all()
 
 
+def _summary(db: DBSession, pid: int) -> dict:
+    pool = db.query(models.Session).filter_by(kind="retest").all()
+    return build_summary(db.query(models.Session).filter_by(patient_id=pid).all(), retest_pool=pool)
+
+
+def _dose_response(db: DBSession, pid: int, s: dict) -> dict:
+    doses = [d.taken_at for d in db.query(models.Dose).filter_by(patient_id=pid).all()]
+    return compute_dose_response(s["index_series"], doses, s.get("index_mdc"))
+
+
+def _report(db: DBSession, p: models.Patient):
+    s = _summary(db, p.id)
+    dr = _dose_response(db, p.id, s)
+    return s, dr, build_report(build_context(p, s, dr))
+
+
 @app.get("/api/patients/{pid}/summary")
 def summary(pid: int, db: DBSession = Depends(get_db)):
     _patient_or_404(db, pid)
-    return build_summary(db.query(models.Session).filter_by(patient_id=pid).all())
+    return _summary(db, pid)
+
+
+@app.get("/api/patients/{pid}/dose-response")
+def dose_response(pid: int, db: DBSession = Depends(get_db)):
+    _patient_or_404(db, pid)
+    return _dose_response(db, pid, _summary(db, pid))
+
+
+@app.get("/api/patients/{pid}/report")
+def report(pid: int, db: DBSession = Depends(get_db)):
+    return _report(db, _patient_or_404(db, pid))[2]
+
+
+@app.get("/api/patients/{pid}/report.pdf")
+def report_pdf(pid: int, db: DBSession = Depends(get_db)):
+    p = _patient_or_404(db, pid)
+    s, dr, rep = _report(db, p)
+    return Response(build_pdf(p, s, dr, rep), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="motorprint-report-{pid}.pdf"'})
+
+
+@app.get("/api/patients/{pid}/fhir")
+def fhir(pid: int, db: DBSession = Depends(get_db)):
+    p = _patient_or_404(db, pid)
+    return build_bundle(p, db.query(models.Session).filter_by(patient_id=pid).all())
+
+
+@app.get("/api/validation")
+def validation(db: DBSession = Depends(get_db)):
+    retest = db.query(models.Session).filter_by(kind="retest").all()
+    return {"benchmark": validation_mod.benchmark(), "slowmo": validation_mod.slowmo(),
+            "test_retest": validation_mod.test_retest(retest)}
 
 
 @app.post("/api/demo/seed", status_code=201)

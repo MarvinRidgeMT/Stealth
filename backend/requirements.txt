@@ -5,3 +5,10 @@ pydantic>=2.7
 numpy>=2.0
 httpx>=0.27
 pytest>=8.0
+scipy>=1.11
+statsmodels>=0.14
+reportlab>=4.0
+matplotlib>=3.8
+# optional
+anthropic>=0.40       # LLM report claims when ANTHROPIC_API_KEY is set; template fallback otherwise
+pingouin>=0.5         # tests only: ICC(3,1) cross-check (skipped if missing)

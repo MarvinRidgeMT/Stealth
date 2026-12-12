@@ -16,6 +16,8 @@ python -m pytest -q                       # tests use a temp SQLite DB
 Env:
 - `DATABASE_URL` (default `sqlite:///./data/motorprint.db`; directory is created; Postgres URLs work with a driver installed)
 - `FRONTEND_ORIGIN` extra CORS origin(s), comma-separated (localhost:3000 always allowed)
+- `ANTHROPIC_API_KEY` (optional): report claims written by Claude (`claude-sonnet-5-5`); without it, or when
+  verification fails 3 times, a deterministic template writes them. Either way every claim is verified.
 
 ## Endpoints
 
@@ -24,9 +26,14 @@ Env:
 | GET | /api/health | `{ok:true}` |
 | POST/GET | /api/patients | `{display_name, condition?: PD\|HD\|other, language?}` -> 201 Patient |
 | GET/DELETE | /api/patients/{id} | DELETE cascades sessions + doses -> `{deleted:true}` |
-| POST/GET | /api/patients/{id}/sessions | `{kind: full\|quick, recorded_at, analyses: Analysis[], voice?}`; GET newest first |
+| POST/GET | /api/patients/{id}/sessions | `{kind: full\|quick\|retest, recorded_at, analyses: Analysis[], voice?}`; GET newest first. `retest` = repeated same-day trials, used only for ICC/SEM/MDC |
 | POST/GET | /api/patients/{id}/doses | `{taken_at, label?}` |
-| GET | /api/patients/{id}/summary | baseline (first 3 full sessions, per hand), latest, changes vs MDC95 (`mdc_source: "placeholder"` until test-retest SEM exists), index_series |
+| GET | /api/patients/{id}/summary | `{baseline, baseline_sd, mdc, mdc_source, sem, icc?, latest, changes:[{feature, hand, baseline, latest, delta, z, mdc, trend_delta, trend_method, exceeds_mdc, direction, better}], index_series, index_mdc, index_formula}` |
+| GET | /api/patients/{id}/dose-response | `{points:[{session_id, hours_since_dose, index}], curve:[{h, fit, lo, hi}], time_to_on_h, wearing_off_h, peak_h, off_level, threshold, definition, method, note?}` |
+| GET | /api/patients/{id}/report | `{summary_patient, summary_clinician, claims:[{audience, text, feature, value, verified, reason}], verified_count, total_claims, disclaimer, synthetic_label, generated_by: llm\|template}` |
+| GET | /api/patients/{id}/report.pdf | clinician PDF: banner if synthetic, verified summary, trend + dose-response charts, feature table, "N of N claims verified", disclaimer footer on every page |
+| GET | /api/patients/{id}/fhir | FHIR R4 Bundle (collection) of Observations, one per session per feature, UCUM units, subject `Patient/{id}` |
+| GET | /api/validation | `{benchmark:{cases, n, mae, max_abs_err, by_fps}, slowmo:{status}, test_retest:{features:{f:{icc, sd, sem, mdc, n_groups, k}}}}` |
 | POST | /api/demo/seed | synthetic 2-week PD patient ("Synthetic demo data", `synthetic: true`) |
 
 Unknown patient -> 404. Invalid Analysis/Quality/Features, series `t`/`v` length mismatch, > 600 series points or > 600 events -> 422.
@@ -36,3 +43,32 @@ Analysis accepts one optional backend extension field, `hand: "left"|"right"`, u
 
 `app/features/tap.py` `analyze(recording)` mirrors `packages/motor-core` tap analysis exactly (same constants).
 Parity: `python .unlazy/motorprint/checks/parity.py` from the repo root, and `tests/test_parity_fixtures.py`.
+
+## Analytics (Tier 2)
+
+Change detector (`app/summary.py`, full formulas in its docstring)
+- Baseline = first 3 `full` sessions per hand. Personal z = (x - baseline mean) / max(baseline SD, SEM).
+- SEM = SD * sqrt(1 - ICC(3,1)); MDC95 = 1.96 * sqrt(2) * SEM. ICC(3,1) (`app/stats.py`, numpy; cross-checked
+  against pingouin in tests) over `retest` sessions grouped by patient + hand + day. `mdc_source`:
+  `test_retest` (own data) > `test_retest_pooled` (all patients) > `placeholder` (documented SEMs).
+- `exceeds_mdc` only if |latest - baseline| > MDC95 **and** the robust trend level (Theil-Sen over the last
+  14 days, >= 5 checks; else median of last 5, >= 3 checks) is also beyond MDC95 in the same direction.
+  One OFF-state check never flags.
+- Motor index (higher = better, 0 = personal baseline) = mean over hands of
+  mean(z_rateHz, z_meanAmplitude, z_decrementRatio, -z_itiCV). `index_mdc` propagates feature SEMs.
+- Caveat: baseline sessions are taken ON; quick checks are spread over the dose cycle, so in the demo some
+  flags reflect medication timing as well as the 2-week decline. The report states how long after a dose the
+  latest check was taken.
+
+Dose-response (`app/dose_response.py`): index vs hours since the most recent prior dose (0-6 h, >= 25 points),
+LOWESS (frac 0.3) on a 0.1 h grid, 95% residual bootstrap band (200, fixed seed). off_level = lowest fit before
+the peak; threshold = off_level + index MDC95; `time_to_on_h` = first hour the fit reaches it,
+`wearing_off_h` = first hour after the peak it drops below it; null when not determinable.
+Seeded demo patient: ON 0.7 h, wearing-off 3.8 h (generated from the seed's ON/OFF model, not hard-coded).
+
+Report verifier (`app/report/verifier.py`): each claim names one dotted path in the report context; every
+number must equal that value within its written rounding (unit conversions only when written: % for ratios,
+s for *Ms, minutes for *_h); faster/slower/higher/lower must match the sign of the change; banned phrases
+(diagnosis, UPDRS, "you have <condition>", any dose/medication advice) reject the claim. Only verified claims
+are rendered. The disclaimer is returned in `disclaimer` (it contains the word "diagnose", so it is kept out of
+the scanned prose); clients must display it.

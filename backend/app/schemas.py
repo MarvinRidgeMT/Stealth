@@ -130,7 +130,7 @@ class PatientOut(BaseModel):
 
 
 class SessionIn(Strict):
-    kind: Literal["full", "quick"]
+    kind: Literal["full", "quick", "retest"]  # retest: repeated same-day trials for ICC/SEM/MDC
     recorded_at: datetime
     analyses: list[Analysis] = Field(max_length=20)
     voice: VoiceAnalysis | None = None
