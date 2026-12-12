@@ -145,7 +145,15 @@ export default function PatientPage() {
           ) : null}
           {summary.state === "ready" ? (
             <>
-              <IndexChart series={summary.data.index_series ?? []} mdc={summary.data.index_mdc} />
+              <IndexChart
+                series={summary.data.index_series ?? []}
+                mdc={summary.data.index_mdc}
+                windowH={
+                  summary.data.dose_matching?.method === "on_window" && Array.isArray(summary.data.dose_matching.window_h)
+                    ? [summary.data.dose_matching.window_h[0], summary.data.dose_matching.window_h[1]]
+                    : null
+                }
+              />
               {excluded > 0 ? (
                 <p className="rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3">
                   {excluded === 1 ? t("dash.excluded1") : t("dash.excluded", { n: excluded })}

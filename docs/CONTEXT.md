@@ -1,5 +1,10 @@
 # Context log (newest first)
 
+## 2026-12-12 10:45 EST - dashboard index chart matches the change detector
+- **Problem (from Anish's screenshot):** the top "Overall movement" chart drew 16 red "outside range" diamonds, mostly quick checks taken when the medication had worn off, while "What changed" says only 1 real change. Contradicted the core story.
+- **Fix:** backend `index_series` items now carry `hours_since_dose` and `in_window` (+1 test, 170 backend). Chart: only comparable (in-window) checks can be red; the 15 off-window checks are hollow circles labeled "Taken outside 1-3 h after a dose: medication timing, never flagged"; legend/screen-reader text in EN/ES/HI. Demo now shows 1 red diamond + 15 hollow.
+- **Verified:** frontend build/lint/31 tests, 3 static oracles, e2e smoke, screenshot of the chart.
+
 ## 2026-12-12 10:02 EST - feature freeze moved to 3:00 PM; API key rotated
 - **Decision (Anish):** feature freeze is now **3:00 PM EST** (was noon). Submit target still 4:30 PM, hard close 5:00 PM.
 - **Key:** Anish rotated the Anthropic key (old one was exposed in chat); new key goes in `backend/.env` (gitignored).

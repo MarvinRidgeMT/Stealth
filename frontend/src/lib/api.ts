@@ -242,7 +242,10 @@ export type Change = {
   latest_hours_since_dose?: number | null;
   n_checks?: number;
 };
-export type IndexPoint = { session_id: string | number; recorded_at: string; kind?: string; index: number };
+export type IndexPoint = {
+  session_id: string | number; recorded_at: string; kind?: string; index: number;
+  hours_since_dose?: number | null; in_window?: boolean; // in_window false = medication timing, never flagged
+};
 export type Summary = {
   baseline?: Record<string, FeatureStats>;
   mdc?: FeatureStats;
