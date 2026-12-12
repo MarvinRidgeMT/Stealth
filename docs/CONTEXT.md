@@ -1,5 +1,14 @@
 # Context log (newest first)
 
+## 2026-12-11 23:45 EST - idea pivot under review (StayCovered paused)
+- **Why:** judges are global; a NC Medicaid tool is too local. User asked for something ChatGPT can't do, with global impact.
+- **Research done:** full strategy doc "SourceHacks V1 winning strategy" (https://claude.ai/artifact/9D2ajx5CrdXGYjoDWbG3RY): 27 ideas scored, 3 parallel research agents checked competitors.
+- **Eliminated (incumbents found):** Verified (Google fake-call detection, Trust Onion, BlackCloak), SlopGate (Socket, Aikido, `slopgate-cli`), scam-baiter (Apate.ai, O2 Daisy), stroke check (FAST.AI), Lifeline (RapidSOS, PetaBencana), provenance camera, forecasting arena.
+- **Recommended:** MotorPrint (webcam finger-tapping motor exam for Parkinson's + Huntington's, longitudinal, clinician report, on-device). Backup: KidSafe Red Team.
+- **Go/no-go gate:** live hand tracking + tap detection in browser by 3 AM.
+- **Deadline check:** official deadline is Sat 5 PM EST (4 PM CT); our internal submit target stays 4:30 PM.
+- **Waiting on:** user's pick. StayCovered backend code stays in the repo but is paused.
+
 ## 2026-12-11 23:00 EST - build kicked off
 - **State:** rules engine done (`backend/app/rules`, 20 tests passing). Backend modules written: config, db, vault (encrypted images), extract (Claude vision + demo answer key), services. Not yet: main.py routes, sms.py, packet.py, demo seed.
 - **Running in parallel:** frontend agent (`frontend/`), samples agent (`samples/`).
