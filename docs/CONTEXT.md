@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 02:35 EST - all Tier 1-3 features in; integration green; review + deploy prep running
+- **Committed + verified by lead:** frontend Tier 2+3 (/exam 5 hand tasks + on-device pa-ta-ka voice, EN/ES/HI speech, dose log with +1/+2/+3 h reminders, dashboard with flags + dose-matching note + dose-response chart, HD panel, /patients/[id]/report with "N of N claims verified" + PDF/FHIR, PWA + offline save queue); backend dose-phase-matched change detection (ON window 1-3 h; seeded truth: only right-hand amplitude declines; recovered 50/50 seeds, 0 false flags).
+- **Integration gates:** TS/Python parity PASS; motor-core + backend + frontend build all green together PASS. Open: webcam go/no-go (Anish).
+- **Running:** independent review (code, product rules, security, WCAG AA) -> `docs/reviews/2026-12-12-review.md`; deploy configs (Render/Fly/Vercel), validation scripts (slow-mo compare, test-retest), Devpost draft + demo script under `docs/submission/`.
+- **Next:** fix wave for review blockers/highs; translate disclaimer for ES/HI if reviewer agrees; freeze at noon.
+- **Note:** a tool used by the UI agent printed a message urging a plugin reinstall from another source; it was ignored. Mentioning so Anish knows.
+
 ## 2026-12-12 02:05 EST - Tier 1 + most of Tier 2/3 landed; README with run steps
 - **Committed and verified by lead re-runs:** frontend Tier 1 (build + lint + 12-point static oracle; headless Chrome with fake camera ran the full /test flow; save-to-record works against the live backend); motor-core Tier 3 (70 tests; tremor, open-close, pronation, voice oracle); backend Tier 2 (67 tests; ON 0.7 h, wearing-off 3.8 h on the seed; 22/22 report claims verified; PDF; FHIR; validation). TS/Python parity still exact.
 - **Finding fixed in flight:** demo change flags were mostly caused by dose timing (ON baseline vs checks anywhere in the dose cycle). Agent now adding dose-phase-matched comparison with a seeded ground truth (right-hand amplitude truly declines; rate and left hand don't) and a lead oracle that requires exactly that to be recovered.
