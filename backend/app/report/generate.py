@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 
 from ..schemas import DISCLAIMER, SYNTHETIC_LABEL
 from .verifier import verify_claims
 
+log = logging.getLogger("motorprint.report")
 MODEL = "claude-sonnet-5-5"
 MAX_RETRIES = 2
 MIN_LLM_CLAIMS_PER_AUDIENCE = 3
@@ -191,6 +193,20 @@ SYSTEM = (
 )
 
 
+CLAIMS_TOOL = {
+    "name": "submit_claims",
+    "description": "Submit the report claims. Each claim references exactly one value in the summary JSON.",
+    "input_schema": {
+        "type": "object",
+        "properties": {"claims": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"audience": {"type": "string", "enum": list(AUDIENCES)},
+                           "text": {"type": "string"}, "feature": {"type": "string"}},
+            "required": ["audience", "text", "feature"]}}},
+        "required": ["claims"]},
+}
+
+
 def anthropic_llm():
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return None
@@ -201,16 +217,32 @@ def anthropic_llm():
     client = anthropic.Anthropic(timeout=40.0, max_retries=1)
 
     def call(prompt: str) -> str:
-        msg = client.messages.create(model=MODEL, max_tokens=2000, system=SYSTEM,
+        # Forced tool use: the model must answer with structured input matching CLAIMS_TOOL's schema,
+        # so there is no prose or code fence around the JSON to strip.
+        msg = client.messages.create(model=MODEL, max_tokens=3000, system=SYSTEM, tools=[CLAIMS_TOOL],
+                                     tool_choice={"type": "tool", "name": CLAIMS_TOOL["name"]},
                                      messages=[{"role": "user", "content": prompt}])
+        for b in msg.content:
+            if getattr(b, "type", None) == "tool_use":
+                return json.dumps(b.input)
         return "".join(getattr(b, "text", "") for b in msg.content)
     return call
 
 
 def _parse(raw: str) -> list[dict]:
-    m = re.search(r"\{.*\}", raw, re.S)
-    data = json.loads(m.group(0) if m else raw)
-    claims = data.get("claims", [])
+    """Accepts plain JSON, JSON inside ```json fences, or JSON surrounded by prose."""
+    text = raw.strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
+    if fence:
+        text = fence.group(1).strip()
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        data = json.loads(text[start:end + 1])
+    claims = data.get("claims", []) if isinstance(data, dict) else []
     return [{"audience": c.get("audience") if c.get("audience") in AUDIENCES else "clinician",
              "text": str(c.get("text", "")), "feature": str(c.get("feature", ""))} for c in claims if isinstance(c, dict)]
 
@@ -269,10 +301,14 @@ def build_report(ctx: dict, llm=None) -> dict:
     if llm is not None:
         prompt = json.dumps(ctx, default=str)
         for attempt in range(1 + MAX_RETRIES):
+            raw = ""
             try:
-                verified = verify_all(ctx, _parse(llm(prompt)))
+                raw = llm(prompt)
+                verified = verify_all(ctx, _parse(raw))
             except Exception as e:  # network, parse or schema errors -> retry, then template
                 attempts.append(f"attempt {attempt + 1}: {type(e).__name__}")
+                log.warning("LLM report attempt %d failed: %s: %s; reply starts %r", attempt + 1,
+                            type(e).__name__, str(e)[:160], raw[:200])
                 continue
             if _acceptable(verified):
                 out = render(ctx, verified, "llm")

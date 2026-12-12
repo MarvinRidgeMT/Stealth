@@ -1,5 +1,11 @@
 # Context log (newest first)
 
+## 2026-12-12 06:40 EST - live on Anish's Mac; AI report path fixed
+- **Verified on Anish's Mac (built-in browser + his terminals):** backend + frontend running; /api proxy works; demo dashboard shows the one seeded change (right-hand tap size) with the dose-matching note; report 25/25 verified; first real webcam take exported (30 fps, 92% hand coverage, quality ok, 11 taps counted at 1.4/s, irregular) - waiting for Anish's own count for the go/no-go.
+- **Bug 1 fixed:** "Regenerate with AI" fell back to the template: all 3 Claude replies failed `JSONDecodeError`. Now uses forced tool use (`submit_claims` tool with a JSON schema), tolerant parsing (code fences/prose), and logs a short excerpt of a bad reply. +2 tests (166 backend).
+- **Bug 2 fixed:** 3 LLM attempts took ~44 s and the Next /api proxy cut the request (500). `experimental.proxyTimeout = 150 s`; verified a 45 s backend reply passes through the proxy.
+- **Anish:** `git pull`, restart backend (with a NEW key, the old one was exposed in chat) and `npm run dev`; press "Regenerate with AI" once.
+
 ## 2026-12-12 06:15 EST - frontend proxies /api to the backend (same origin)
 - **Why:** on Anish's Mac the app on :3000 could not call the backend on :8000 from the Claude desktop browser pane (ERR_BLOCKED_BY_CLIENT on the cross-origin call). Backend itself verified on his machine: health, seed, summary (only right-hand amplitude flagged), dose-response 0.5/3.8 h, report 25/25, PDF, validation.
 - **Change:** `next.config.ts` rewrites `/api/*` to `BACKEND_URL` (default http://localhost:8000); `API_BASE` defaults to same origin; SW caches only same-origin `/api/validation`, never other `/api/*`. `.env.example`, README, `deploy/vercel.md` + `CHECKLIST.md` now use `BACKEND_URL` (no CORS needed on Vercel).
