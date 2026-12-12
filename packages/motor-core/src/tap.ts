@@ -1,7 +1,8 @@
 import type { Frame, TapFeatures } from "./types";
 import { cv, mean, median, percentile, slope, std } from "./math";
-import { PeakDetector, prominenceThreshold, type Peak } from "./peaks";
+import { PeakDetector, PROMINENCE_FRACTION, prominenceThreshold, type Peak } from "./peaks";
 import { buildSegments, L, tapDistance, type Segment } from "./signal";
+import type { Pt } from "./types";
 
 export type TapResult = {
   features: TapFeatures;
@@ -28,13 +29,37 @@ function velocity(t: number[], f: number[]): number[] {
   return out;
 }
 
+/**
+ * Options for the generic cycle pipeline. Defaults reproduce the tap task exactly:
+ * value = thumb-index distance, divided by the hand scale, threshold floor MIN_PROMINENCE.
+ */
+export type CycleOpts = {
+  value?: (lm: Pt[]) => number;
+  /** divisor for value(); defaults to the hand scale */
+  valueScale?: number;
+  /** floor for the prominence threshold, in value units; defaults to MIN_PROMINENCE */
+  minProminence?: number;
+};
+
 export function tapAnalysis(frames: Frame[], scale: number, durationMs: number): TapResult {
-  const segments = buildSegments(frames, tapDistance, scale);
+  return cycleAnalysis(frames, scale, durationMs, {});
+}
+
+/**
+ * Generic repetitive-movement pipeline (taps, open-close, pronation-supination): gap-bridged segments,
+ * One-Euro filter, hysteresis peaks, TapFeatures (tapCount = cycles).
+ */
+export function cycleAnalysis(frames: Frame[], scale: number, durationMs: number, opts: CycleOpts): TapResult {
+  const segments = buildSegments(frames, opts.value ?? tapDistance, opts.valueScale ?? scale);
   const feats = emptyTapFeatures();
   const all = segments.flatMap((s) => s.f);
   if (all.length === 0) return { features: feats, events: [], segments };
 
-  const thr = prominenceThreshold(percentile(all, 0.05), percentile(all, 0.95));
+  const p5 = percentile(all, 0.05);
+  const p95 = percentile(all, 0.95);
+  const thr = opts.minProminence === undefined
+    ? prominenceThreshold(p5, p95)
+    : Math.max(PROMINENCE_FRACTION * (p95 - p5), opts.minProminence);
   const det = new PeakDetector();
   const amps: number[] = [];
   const peakTimes: number[] = [];

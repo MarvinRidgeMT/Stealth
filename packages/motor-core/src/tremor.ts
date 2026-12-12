@@ -52,7 +52,13 @@ export function welch(y: number[], fs: number): { f: number[]; p: number[] } {
   return { f, p: count ? p.map((x) => x / count) : p };
 }
 
-/** Tremor features from index-tip (8) x and y position / hand scale; PSD of x and y summed. */
+/** Landmarks whose x and y spectra are summed for tremor: index tip (8) and wrist (0). */
+export const TREMOR_LANDMARKS = [L.INDEX_TIP, L.WRIST] as const;
+
+/**
+ * Tremor features (rest or postural). For each of index tip (8) and wrist (0), x/scale and y/scale are resampled
+ * onto a uniform grid at the measured fps, Welch PSD per axis (linear detrend per segment), and the four PSDs summed.
+ */
 export function tremorAnalysis(frames: Frame[], scale: number, fps: number): { features: TremorFeatures; series: { t: number[]; v: number[] } } {
   const valid = frames.filter((f) => f.hand && f.hand.landmarks.length >= 21);
   const out = emptyTremorFeatures();
@@ -61,8 +67,9 @@ export function tremorAnalysis(frames: Frame[], scale: number, fps: number): { f
   const t0 = valid[0].t;
   const t1 = valid[valid.length - 1].t;
   const dt = 1000 / fps;
-  const gx: number[] = [];
-  const gy: number[] = [];
+  const nl = TREMOR_LANDMARKS.length;
+  const gx: number[][] = TREMOR_LANDMARKS.map(() => []);
+  const gy: number[][] = TREMOR_LANDMARKS.map(() => []);
   const gt: number[] = [];
   let j = 0;
   for (let t = t0; t <= t1 + 1e-9; t += dt) {
@@ -70,31 +77,32 @@ export function tremorAnalysis(frames: Frame[], scale: number, fps: number): { f
     const a = valid[j];
     const b = valid[Math.min(j + 1, valid.length - 1)];
     const u = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
-    const pa = a.hand!.landmarks[L.INDEX_TIP];
-    const pb = b.hand!.landmarks[L.INDEX_TIP];
     gt.push(t);
-    gx.push((pa.x + (pb.x - pa.x) * u) / scale);
-    gy.push((pa.y + (pb.y - pa.y) * u) / scale);
+    for (let q = 0; q < nl; q++) {
+      const pa = a.hand!.landmarks[TREMOR_LANDMARKS[q]];
+      const pb = b.hand!.landmarks[TREMOR_LANDMARKS[q]];
+      gx[q].push((pa.x + (pb.x - pa.x) * u) / scale);
+      gy[q].push((pa.y + (pb.y - pa.y) * u) / scale);
+    }
   }
-  if (gx.length < TREMOR.minSamples) return { features: out, series: { t: [], v: [] } };
-  const px = welch(gx, fps);
-  const py = welch(gy, fps);
+  if (gt.length < TREMOR.minSamples) return { features: out, series: { t: [], v: [] } };
+  const spectra = [...gx, ...gy].map((g) => welch(g, fps));
+  const f = spectra[0].f;
+  const P = f.map((_, k) => spectra.reduce((acc, sp) => acc + sp.p[k], 0));
   const hi = Math.min(TREMOR.bandHi, fps / 2);
   let best = -1;
   let band = 0;
   let rest = 0;
-  const df = px.f.length > 1 ? px.f[1] - px.f[0] : 0;
-  for (let k = 0; k < px.f.length; k++) {
-    const fk = px.f[k];
+  const df = f.length > 1 ? f[1] - f[0] : 0;
+  for (let k = 0; k < f.length; k++) {
+    const fk = f[k];
     if (fk < TREMOR.bandLo || fk > hi) continue;
-    const pk = px.p[k] + py.p[k];
-    band += pk * df;
-    if (fk >= TREMOR.restLo && fk <= TREMOR.restHi) rest += pk * df;
-    if (best < 0 || pk > px.p[best] + py.p[best]) best = k;
+    band += P[k] * df;
+    if (fk >= TREMOR.restLo && fk <= TREMOR.restHi) rest += P[k] * df;
+    if (best < 0 || P[k] > P[best]) best = k;
   }
-  out.peakHz = best >= 0 ? px.f[best] : 0;
+  out.peakHz = best >= 0 ? f[best] : 0;
   out.bandPower = band;
   out.restBandShare = band > 0 ? rest / band : 0;
-  const dx = detrend(gx);
-  return { features: out, series: { t: gt, v: dx } };
+  return { features: out, series: { t: gt, v: detrend(gx[0]) } };
 }

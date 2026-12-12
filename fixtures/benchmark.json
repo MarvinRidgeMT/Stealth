@@ -1,0 +1,1484 @@
+{
+ "generated_at": "2026-12-12T06:23:23.680Z",
+ "label": "Synthetic demo data",
+ "cases": [
+  {
+   "rateHz": 1,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 10,
+   "measured_taps": 10,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 1.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 15,
+   "measured_taps": 15,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 20,
+   "measured_taps": 20,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 2.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 25,
+   "measured_taps": 25,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 30,
+   "measured_taps": 30,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 35,
+   "measured_taps": 34,
+   "abs_err": 1
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 35,
+   "measured_taps": 34,
+   "abs_err": 1
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 3.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 35,
+   "measured_taps": 35,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 40,
+   "measured_taps": 33,
+   "abs_err": 7
+  },
+  {
+   "rateHz": 4,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 40,
+   "measured_taps": 29,
+   "abs_err": 11
+  },
+  {
+   "rateHz": 4,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 40,
+   "measured_taps": 33,
+   "abs_err": 7
+  },
+  {
+   "rateHz": 4,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 40,
+   "measured_taps": 36,
+   "abs_err": 4
+  },
+  {
+   "rateHz": 4,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 40,
+   "measured_taps": 29,
+   "abs_err": 11
+  },
+  {
+   "rateHz": 4,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 40,
+   "measured_taps": 34,
+   "abs_err": 6
+  },
+  {
+   "rateHz": 4,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 40,
+   "measured_taps": 40,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 45,
+   "measured_taps": 30,
+   "abs_err": 15
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 45,
+   "measured_taps": 30,
+   "abs_err": 15
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 45,
+   "measured_taps": 30,
+   "abs_err": 15
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 45,
+   "measured_taps": 31,
+   "abs_err": 14
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 45,
+   "measured_taps": 35,
+   "abs_err": 10
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 45,
+   "measured_taps": 34,
+   "abs_err": 11
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 4.5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 45,
+   "measured_taps": 45,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 50,
+   "measured_taps": 27,
+   "abs_err": 23
+  },
+  {
+   "rateHz": 5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 50,
+   "measured_taps": 24,
+   "abs_err": 26
+  },
+  {
+   "rateHz": 5,
+   "fps": 15,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 50,
+   "measured_taps": 20,
+   "abs_err": 30
+  },
+  {
+   "rateHz": 5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 50,
+   "measured_taps": 25,
+   "abs_err": 25
+  },
+  {
+   "rateHz": 5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 50,
+   "measured_taps": 22,
+   "abs_err": 28
+  },
+  {
+   "rateHz": 5,
+   "fps": 15,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 50,
+   "measured_taps": 23,
+   "abs_err": 27
+  },
+  {
+   "rateHz": 5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 30,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 30,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 1,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 2,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 60,
+   "noise": 0.002,
+   "seed": 3,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 1,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 2,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  },
+  {
+   "rateHz": 5,
+   "fps": 60,
+   "noise": 0.006,
+   "seed": 3,
+   "true_taps": 50,
+   "measured_taps": 50,
+   "abs_err": 0
+  }
+ ],
+ "mae": 1.771604938271605,
+ "max_abs_err": 30,
+ "n": 162,
+ "by_fps": {
+  "15": {
+   "n": 54,
+   "mae": 5.314814814814815,
+   "max_abs_err": 30
+  },
+  "30": {
+   "n": 54,
+   "mae": 0,
+   "max_abs_err": 0
+  },
+  "60": {
+   "n": 54,
+   "mae": 0,
+   "max_abs_err": 0
+  }
+ }
+}
