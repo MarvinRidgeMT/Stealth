@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 01:15 EST - Tier 1 build started: 3 parallel agents
+- **Running now (background, Opus):** motor-core vision pipeline (`packages/motor-core/**`, `fixtures/**`), FastAPI backend (`backend/**`), Next.js UI (`frontend/**`). Sub-agents don't commit; lead integrates.
+- **Contract additions:** motor-core also exports `computeQuality` and `TapStream` (live incremental tap counter for /test); fixtures are `{recording, expected}`; backend mirror `backend/app/features/tap.py`; motor-core documents constants in `packages/motor-core/ALGORITHM.md` for the Python mirror; backend rejects series > 600 points.
+- **Completion gates (lead-owned, local `.unlazy/motorprint/`):** independent oracles for motor-core (synthetic ground truth), backend API, frontend static checks, plus TS/Python parity and all-suites-green integration.
+- **Next:** reverify each leaf when it returns, integrate, commit. Then Anish runs `/test` on his laptop for the 3 AM go/no-go.
+- **Blockers:** the go/no-go needs a real webcam; the cloud workspace has none.
+
 ## 2026-12-12 00:36 EST - scheduled checks retargeted to MotorPrint
 - Scheduled task renamed "MotorPrint build checks and research"; same times (Sat 1:17, 4:17, 7:17 AM, 1:17 PM EST). Reads the MotorPrint plan, runs motor-core/backend/frontend tests if present, checks the 3 AM gate and tiers, and researches MediaPipe tapping accuracy, OFF/ON effect sizes, new competitors, pitch stats. Writes to branch `scheduled-checks` only.
 - Standing rule confirmed by user: update context (this file + docs) after every message.

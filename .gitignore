@@ -8,3 +8,8 @@ node_modules/
 .next/
 frontend/.env.local
 *.db
+.unlazy/
+.unlazy-hook-state.json
+.claude/settings.local.json
+next-env.d.ts
+*.tsbuildinfo
