@@ -1,5 +1,11 @@
 # Context log (newest first)
 
+## 2026-12-12 00:35 EST - docs synced to MotorPrint 2.0
+- CLAUDE.md rewritten for MotorPrint; new plan `docs/superpowers/plans/2026-12-12-motorprint.md` (contracts, API, tiers, schedule).
+- Old StayCovered Claude Doc marked as replaced. Strategy doc is the source of truth.
+- Still stale: claude.ai Project instructions (user must paste new text); scheduled checks prompt points at the old plan path.
+- Next: user starts building; first step is moving `backend/` (StayCovered) to `archive/`.
+
 ## 2026-12-12 00:05 EST - MotorPrint 2.0 designed (no code yet)
 - **User input:** no patient recordings available; no hardware work (ESP32 idea dropped).
 - **Upgraded design (score 9.1, range 8.7-9.2):** camera+voice 3-minute motor exam (tapping, open-close, palm turns, tremor FFT, pa-ta-ka) + medication-response timeline (dose log, per-patient curve, wearing-off estimate) + MDC-based change detector + self-verifying LLM report + offline/multilingual + Huntington's involuntary-movement panel.
