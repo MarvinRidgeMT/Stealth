@@ -1,10 +1,11 @@
 # Context log (newest first)
 
-## 2026-12-12 06:40 EST - live on Anish's Mac; AI report path fixed
-- **Verified on Anish's Mac (built-in browser + his terminals):** backend + frontend running; /api proxy works; demo dashboard shows the one seeded change (right-hand tap size) with the dose-matching note; report 25/25 verified; first real webcam take exported (30 fps, 92% hand coverage, quality ok, 11 taps counted at 1.4/s, irregular) - waiting for Anish's own count for the go/no-go.
-- **Bug 1 fixed:** "Regenerate with AI" fell back to the template: all 3 Claude replies failed `JSONDecodeError`. Now uses forced tool use (`submit_claims` tool with a JSON schema), tolerant parsing (code fences/prose), and logs a short excerpt of a bad reply. +2 tests (166 backend).
-- **Bug 2 fixed:** 3 LLM attempts took ~44 s and the Next /api proxy cut the request (500). `experimental.proxyTimeout = 150 s`; verified a 45 s backend reply passes through the proxy.
-- **Anish:** `git pull`, restart backend (with a NEW key, the old one was exposed in chat) and `npm run dev`; press "Regenerate with AI" once.
+## 2026-12-12 09:55 EST - GO confirmed; AI report fix merged (live-verified version)
+- **Go/no-go PASSED (~06:30):** Anish ran the live tap test on his webcam; it works. Staying on MotorPrint.
+- **AI report root cause (found and live-verified on Anish's Mac by his Codex session, 06:30):** claude-sonnet-5-5 thinks by default; the thinking used the whole max_tokens=2000, the JSON came back truncated, every attempt failed with JSONDecodeError and the report silently fell back to the template. Fix: `thinking={"type":"between_tools"}` (no pre-answer thinking on this model), max_tokens 4000, prompt lists the verifier's banned words and "N hours post-dose" phrasing, and after retries keep only verified claims if >= 3 per audience remain (`dropped_claims`), else template. Live: 3/3 direct runs generated_by=llm with all claims verified (13/13, 10/10, 13/13) in 13-21 s; through localhost:3000 regenerate 200 in 18 s, then GET /report serves the cached AI report.
+- **Lead merge (this commit):** took that live-verified call + salvage; dropped the lead's untested forced-tool-use variant from 06:40 (could conflict with thinking); kept the lead's tolerant parsing (code fences/prose) and failure logging; `experimental.proxyTimeout: 150_000` in `frontend/next.config.ts`. Tests: `backend/tests/test_llm_salvage.py` (+1 fenced-reply case); backend 169 passed; all backend oracles + parity pass.
+- **Local run:** backend can load the key from `backend/.env` (gitignored): `.venv/bin/uvicorn app.main:app --port 8000 --env-file .env`.
+- **Next (by 4:30 PM):** deploy after noon freeze (set ANTHROPIC_API_KEY on the host), slow-mo + test-retest recordings, demo video, Devpost.
 
 ## 2026-12-12 06:15 EST - frontend proxies /api to the backend (same origin)
 - **Why:** on Anish's Mac the app on :3000 could not call the backend on :8000 from the Claude desktop browser pane (ERR_BLOCKED_BY_CLIENT on the cross-origin call). Backend itself verified on his machine: health, seed, summary (only right-hand amplitude flagged), dose-response 0.5/3.8 h, report 25/25, PDF, validation.
