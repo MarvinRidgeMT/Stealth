@@ -1,6 +1,7 @@
 import { DISCLAIMER } from "@motorprint/core";
 
-export function Disclaimer({ tone = "light" }: { tone?: "light" | "dark" }) {
+/** The product disclaimer. `text` lets a page show the server's copy (same wording) when it has one. */
+export function Disclaimer({ tone = "light", text }: { tone?: "light" | "dark"; text?: string }) {
   return (
     <p
       role="note"
@@ -10,7 +11,7 @@ export function Disclaimer({ tone = "light" }: { tone?: "light" | "dark" }) {
           : "rounded-[var(--radius-control)] border border-line bg-card px-4 py-3 text-[0.95rem] text-slate"
       }
     >
-      {DISCLAIMER}
+      {text || DISCLAIMER}
     </p>
   );
 }

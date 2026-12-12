@@ -7,13 +7,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@mediapipe/tasks-vision": "0.10.35",
     "@motorprint/core": "file:../packages/motor-core",
+    "idb": "^8.0.4",
     "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1",

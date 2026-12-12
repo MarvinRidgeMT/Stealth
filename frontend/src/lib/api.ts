@@ -1,4 +1,5 @@
-import type { Analysis } from "@motorprint/core";
+import type { Analysis, VoiceAnalysis } from "@motorprint/core";
+import { enqueueSession } from "./offlineQueue";
 
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 const PATIENT_KEY = "motorprint.patientId";
@@ -12,7 +13,7 @@ export class ApiError extends Error {
 const UNREACHABLE =
   "Couldn't reach the MotorPrint server. Check that it is running, then try again.";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -45,11 +46,14 @@ export type Patient = {
   synthetic?: boolean;
 };
 
+export type SessionKind = "full" | "quick" | "retest";
+
 export type Session = {
   id: string | number;
-  kind?: "full" | "quick";
+  kind?: SessionKind;
   recorded_at: string;
   analyses: Analysis[];
+  voice?: VoiceAnalysis | null;
   synthetic?: boolean;
 };
 
@@ -92,6 +96,46 @@ export async function saveSession(analysis: Analysis, kind: "full" | "quick"): P
   return { patientId, session };
 }
 
+export type SessionBody = { kind: SessionKind; recorded_at: string; analyses: Analysis[]; voice?: VoiceAnalysis };
+
+/**
+ * Saves a full exam: the per-task Analysis objects (features + downsampled landmark-derived series) and the
+ * voice features. Never video, never audio. If the server can't be reached, the body is queued on this device
+ * (IndexedDB) and sent later by the offline sync.
+ */
+export async function saveExam(
+  body: SessionBody,
+): Promise<{ status: "saved"; patientId: string; session: Session } | { status: "queued"; patientId: string | null }> {
+  let patientId = getStoredPatientId();
+  try {
+    patientId = await ensurePatient();
+    const session = await request<Session>(`/api/patients/${encodeURIComponent(patientId)}/sessions`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return { status: "saved", patientId, session };
+  } catch (err) {
+    // Only network failures are queued; a server that answered with an error is reported.
+    if (err instanceof ApiError && err.status === undefined) {
+      await enqueueSession({ patientId, body });
+      return { status: "queued", patientId };
+    }
+    throw err;
+  }
+}
+
+/** Posts one queued session. Returns "sent", "drop" (server rejected it for good) or "retry" (still offline). */
+export async function postQueuedSession(patientId: string | null, body: SessionBody): Promise<"sent" | "drop" | "retry"> {
+  try {
+    const pid = patientId ?? (await ensurePatient());
+    await request<Session>(`/api/patients/${encodeURIComponent(pid)}/sessions`, { method: "POST", body: JSON.stringify(body) });
+    return "sent";
+  } catch (err) {
+    if (err instanceof ApiError && err.status !== undefined && err.status >= 400 && err.status < 500) return "drop";
+    return "retry";
+  }
+}
+
 export function getPatient(id: string) {
   return request<Patient>(`/api/patients/${encodeURIComponent(id)}`);
 }
@@ -102,4 +146,96 @@ export function listSessions(id: string) {
 
 export function seedDemo() {
   return request<{ patient_id: string | number }>("/api/demo/seed", { method: "POST" });
+}
+
+const pid = (id: string) => `/api/patients/${encodeURIComponent(id)}`;
+
+export type Dose = { id: string | number; patient_id?: string | number; taken_at: string; label: string | null };
+
+export function listDoses(id: string) {
+  return request<Dose[]>(`${pid(id)}/doses`);
+}
+
+export function addDose(id: string, taken_at: string, label?: string) {
+  return request<Dose>(`${pid(id)}/doses`, { method: "POST", body: JSON.stringify({ taken_at, label: label || null }) });
+}
+
+export type FeatureStats = Record<string, number>;
+export type Change = {
+  feature: string;
+  hand: "left" | "right" | string;
+  delta: number;
+  mdc: number;
+  exceeds_mdc: boolean;
+  direction?: "increase" | "decrease" | string;
+  baseline?: number;
+  latest?: number;
+  z?: number;
+  trend_delta?: number;
+  better?: boolean;
+  latest_hours_since_dose?: number | null;
+  n_checks?: number;
+};
+export type IndexPoint = { session_id: string | number; recorded_at: string; kind?: string; index: number };
+export type Summary = {
+  baseline?: Record<string, FeatureStats>;
+  mdc?: FeatureStats;
+  mdc_source?: string;
+  latest?: Record<string, FeatureStats & { recorded_at?: string }>;
+  changes: Change[];
+  index_series: IndexPoint[];
+  index_mdc?: number;
+  dose_matching?: { method?: string; window_h?: number | number[]; n_baseline?: number; n_latest?: number; n_excluded?: number; note?: string } | null;
+  disclaimer?: string;
+};
+
+export function getSummary(id: string) {
+  return request<Summary>(`${pid(id)}/summary`);
+}
+
+export type DoseResponse = {
+  points: { session_id?: string | number; hours_since_dose: number; index: number }[];
+  curve: { h: number; fit: number; lo: number; hi: number }[];
+  time_to_on_h: number | null;
+  wearing_off_h: number | null;
+  peak_h?: number | null;
+  threshold?: number | null;
+};
+
+export function getDoseResponse(id: string) {
+  return request<DoseResponse>(`${pid(id)}/dose-response`);
+}
+
+export type Claim = { text: string; feature: string; value: number | string | boolean | null; verified: boolean; reason?: string; audience?: string };
+export type Report = {
+  summary_patient: string;
+  summary_clinician: string;
+  claims: Claim[];
+  verified_count: number;
+  total_claims: number;
+  disclaimer?: string;
+  synthetic_label?: string | null;
+  generated_by?: string;
+};
+
+export function getReport(id: string) {
+  return request<Report>(`${pid(id)}/report`);
+}
+
+export const reportPdfUrl = (id: string) => `${API_BASE}${pid(id)}/report.pdf`;
+export const fhirUrl = (id: string) => `${API_BASE}${pid(id)}/fhir`;
+
+export type FpsBucket = { n: number; mae: number; max_abs_err: number };
+export type Validation = {
+  benchmark?: { cases?: unknown[]; mae?: number; max_abs_err?: number; n?: number; by_fps?: Record<string, FpsBucket>; note?: string; label?: string };
+  slowmo?: { status?: string; note?: string; [k: string]: unknown };
+  test_retest?: {
+    features?: Record<string, { icc?: number; sem?: number; mdc95?: number; mdc?: number; n?: number; [k: string]: unknown }>;
+    n_sessions?: number;
+    note?: string;
+  };
+};
+
+export function getValidation() {
+  return request<Validation>("/api/validation");
 }

@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 const links = [
-  { href: "/test", label: "Tapping test" },
+  { href: "/exam", label: "Full check" },
+  { href: "/test", label: "Quick tap test" },
   { href: "/validation", label: "Accuracy" },
   { href: "/demo", label: "Demo patient" },
 ];
@@ -16,6 +18,7 @@ export function SiteHeader() {
         <Mark />
         MotorPrint
       </Link>
+      <div className="flex flex-wrap items-center gap-2">
       <nav aria-label="Main">
         <ul className="flex flex-wrap gap-1">
           {links.map((l) => {
@@ -36,6 +39,8 @@ export function SiteHeader() {
           })}
         </ul>
       </nav>
+      <LanguageSwitcher />
+      </div>
     </header>
   );
 }

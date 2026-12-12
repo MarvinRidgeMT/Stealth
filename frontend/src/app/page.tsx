@@ -41,8 +41,11 @@ export default function Home() {
             visits. The video stays on your device.
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/test">Start the tapping test</ButtonLink>
-            <ButtonLink href="/demo" variant="secondary">
+            <ButtonLink href="/exam">Start the full check</ButtonLink>
+            <ButtonLink href="/test" variant="secondary">
+              Quick tapping test
+            </ButtonLink>
+            <ButtonLink href="/demo" variant="ghost">
               Look at a demo patient
             </ButtonLink>
           </div>

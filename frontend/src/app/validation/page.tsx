@@ -3,7 +3,8 @@ import { analyze, SYNTHETIC_LABEL, synthRecording } from "@motorprint/core";
 import { useCallback, useEffect, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { SyntheticBadge } from "@/components/SyntheticBadge";
-import { Button, Spinner } from "@/components/ui";
+import { ServerValidation } from "@/components/ServerValidation";
+import { Button, Spinner, Stat } from "@/components/ui";
 import { tapFeatures } from "@/lib/format";
 
 type Row = { rate: number; fps: number; noise: number; truth: number; measured: number; err: number };
@@ -117,27 +118,10 @@ export default function ValidationPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section aria-labelledby="slowmo-title" className="rounded-[var(--radius-panel)] border border-dashed border-line bg-card p-5 sm:p-7">
-          <h2 id="slowmo-title" className="text-xl font-bold">Compared with slow-motion video</h2>
-          <p className="mt-2 text-slate">Coming soon: live counts checked against taps counted by hand from slow-motion recordings.</p>
-        </section>
-        <section aria-labelledby="retest-title" className="rounded-[var(--radius-panel)] border border-dashed border-line bg-card p-5 sm:p-7">
-          <h2 id="retest-title" className="text-xl font-bold">Same person, tested twice</h2>
-          <p className="mt-2 text-slate">Coming soon: how closely two checks a few minutes apart agree (test–retest reliability).</p>
-        </section>
-      </div>
+      <ServerValidation />
 
       <Disclaimer />
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border-t-2 border-ink pt-2">
-      <dt className="text-[0.95rem] text-slate">{label}</dt>
-      <dd className="font-mono text-2xl font-medium">{value}</dd>
-    </div>
-  );
-}

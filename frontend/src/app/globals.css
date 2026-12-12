@@ -22,6 +22,7 @@
   --color-mist: #e3eeec;
   --color-signal: #e0a526;
   --color-signal-soft: #f6e6bd;
+  --color-amber: #9a6400; /* left-hand series and "starts working" marker (4.9:1 on white) */
   --color-alert: #a1341f;
   --color-alert-soft: #f8e4df;
 

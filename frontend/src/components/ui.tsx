@@ -20,8 +20,24 @@ export function ButtonLink({ variant = "primary", className = "", ...props }: Co
   return <Link className={`${base} ${variants[variant]} ${className}`} {...props} />;
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7 ${className}`}>{children}</section>;
+/** The bordered white panel every page uses for a titled section. Pass labelledBy with the id of its heading. */
+export function Card({ children, className = "", labelledBy }: { children: ReactNode; className?: string; labelledBy?: string }) {
+  return (
+    <section aria-labelledby={labelledBy} className={`rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7 ${className}`}>
+      {children}
+    </section>
+  );
+}
+
+/** One figure with its label, ruled on top (validation, report, dashboard). */
+export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="border-t-2 border-ink pt-2">
+      <dt className="text-[0.95rem] text-slate">{label}</dt>
+      <dd className="font-mono text-2xl font-medium">{value}</dd>
+      {note ? <dd className="text-sm text-slate">{note}</dd> : null}
+    </div>
+  );
 }
 
 export function Alert({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
