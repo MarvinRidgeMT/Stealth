@@ -26,6 +26,7 @@ export type TremorFeatures = { peakHz: number; bandPower: number; restBandShare:
 export type VoiceFeatures = { syllables: number; rateHz: number; intervalCV: number; rateChange: number };
 export type Analysis = {
   task: Task;
+  hand?: "left" | "right"; // which hand was tested (backend groups summaries by hand)
   quality: Quality;
   features: TapFeatures | TremorFeatures;
   events: { t: number; amplitude: number }[];

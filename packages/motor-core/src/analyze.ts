@@ -17,6 +17,7 @@ export function analyze(rec: Recording): Analysis {
     const v = r.segments.flatMap((s) => s.f);
     return {
       task: rec.task,
+      hand: rec.hand,
       quality: computeQuality(rec, r.features.tapCount),
       features: r.features,
       events: r.events,
@@ -26,6 +27,7 @@ export function analyze(rec: Recording): Analysis {
   const tr = tremorAnalysis(frames, scale, measuredFps(frames));
   return {
     task: rec.task,
+    hand: rec.hand,
     quality: computeQuality(rec, null),
     features: tr.features,
     events: [],
