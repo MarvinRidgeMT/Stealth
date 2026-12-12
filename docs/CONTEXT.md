@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 00:05 EST - MotorPrint 2.0 designed (no code yet)
+- **User input:** no patient recordings available; no hardware work (ESP32 idea dropped).
+- **Upgraded design (score 9.1, range 8.7-9.2):** camera+voice 3-minute motor exam (tapping, open-close, palm turns, tremor FFT, pa-ta-ka) + medication-response timeline (dose log, per-patient curve, wearing-off estimate) + MDC-based change detector + self-verifying LLM report + offline/multilingual + Huntington's involuntary-movement panel.
+- **Validation without hardware:** synthetic benchmark (exact ground truth), 240 fps phone slow-mo reference vs 30 fps webcam, 5x test-retest per teammate (ICC, MDC95).
+- **Doc:** "MotorPrint 2.0" section in https://claude.ai/artifact/9D2ajx5CrdXGYjoDWbG3RY (stack, algorithms, tiers, schedule, demo, risks).
+- **Next:** user go-ahead to build; then archive StayCovered code and scaffold `packages/motor-core`, `frontend`, `backend` with parallel agents. Gate: live tap count by 3 AM.
+
 ## 2026-12-11 23:45 EST - idea pivot under review (StayCovered paused)
 - **Why:** judges are global; a NC Medicaid tool is too local. User asked for something ChatGPT can't do, with global impact.
 - **Research done:** full strategy doc "SourceHacks V1 winning strategy" (https://claude.ai/artifact/9D2ajx5CrdXGYjoDWbG3RY): 27 ideas scored, 3 parallel research agents checked competitors.
