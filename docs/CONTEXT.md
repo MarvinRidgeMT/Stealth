@@ -1,5 +1,13 @@
 # Context log (newest first)
 
+## 2026-12-12 01:40 EST - build started; motor-core done
+- Archived StayCovered `backend/` + plan into `archive/`.
+- **`packages/motor-core` done (14/14 tests, typecheck clean):** tap/open-close/pronation analysis (hand-size normalization, gap fill up to 3.5 frames, One-Euro filter, autocorrelation rhythm estimate -> adaptive min peak distance, prominence peaks, sub-frame peak timing), all tap features, tremor (Welch PSD), voice pa-ta-ka onsets, quality gate (fps >= 20, coverage >= 90%, hand size, >= 4 taps), synthetic generator with ground-truth taps, `liveTapCount`/`liveDistance` for the live UI.
+- **Stress check:** inside the quality gate's limits F1 >= 0.95 for most conditions. Known weak spots: very noisy landmarks (8% of hand size) at 2 Hz and anything < 20 fps (gate rejects those takes).
+- **Running in parallel:** frontend agent (`frontend/`, /test flow first), backend agent (`backend/`, API + Python mirror + benchmark + dose-response + verified report).
+- **Next:** integrate frontend with motor-core, check the live test in a real browser before the 3 AM gate.
+- **Blocker to watch:** shared 8 GB memory; avoid parallel heavy builds.
+
 ## 2026-12-12 00:36 EST - scheduled checks retargeted to MotorPrint
 - Scheduled task renamed "MotorPrint build checks and research"; same times (Sat 1:17, 4:17, 7:17 AM, 1:17 PM EST). Reads the MotorPrint plan, runs motor-core/backend/frontend tests if present, checks the 3 AM gate and tiers, and researches MediaPipe tapping accuracy, OFF/ON effect sizes, new competitors, pitch stats. Writes to branch `scheduled-checks` only.
 - Standing rule confirmed by user: update context (this file + docs) after every message.
