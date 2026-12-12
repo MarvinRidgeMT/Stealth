@@ -60,6 +60,7 @@ Camera and microphone only work on HTTPS (or localhost). Vercel is HTTPS, so pho
 | Vercel build: `Module not found: @motorprint/core` | "Include files outside the root directory" is off, or Root Directory is not `frontend`. |
 | Browser console: CORS error | `FRONTEND_ORIGIN` on the backend must equal the page origin exactly (https, no slash). |
 | Browser: "Couldn't reach the MotorPrint server" | `BACKEND_URL` is wrong or the API is asleep; open `<frontend>/api/health`, fix the variable and redeploy Vercel. |
+| "Regenerate with AI" fails after ~30 s on Vercel | The Vercel `/api` rewrite may cut long requests (3 AI attempts can take ~45 s). Escape hatch: set `NEXT_PUBLIC_API_URL` = the API URL on Vercel (browser calls the API directly) and `FRONTEND_ORIGIN` = the Vercel URL on Render (CORS), then redeploy both. The template report keeps working either way. |
 | Camera does not start | Page is not HTTPS, or the browser permission was denied (site settings -> camera -> allow). |
 | First API call takes 30-60 s | Instance was asleep (free plan / auto-stop). Hit `/api/health` first. |
 | Demo patient gone | Free plan wiped the disk; `POST /api/demo/seed` again. |

@@ -188,23 +188,15 @@ SYSTEM = (
     "disease, stage, symptom, progression or prognosis, and never mention dose amount or timing in advice form. "
     "Write numbers as digits, never as words or multipliers (no 'twice', 'half'). "
     "Write numbers only for the referenced value (no counts of days, no other figures). Patient claims: "
-    "plain language, grade 6 reading level. Clinician claims: concise, technical. Return ONLY JSON: "
+    "plain language, grade 6 reading level. Clinician claims: concise, technical. "
+    "Exactly one number per claim. Forbidden words (claims using them are rejected): suggest, indicate, "
+    "consistent with, sign of, symptom, normal, typical, significant, clinical, decline in function, weak, "
+    "impaired, risk, condition, treatment, therapy, doctor, clinician, neurologist, tell, call, contact, should, "
+    "pill, medication, medicine, levodopa, drug. Never write the bare word dose/doses/dosing; for *_h values "
+    "write 'N hours post-dose' only. Words like steady, stable, unchanged or same only when the change value is 0. "
+    "Return ONLY JSON: "
     '{"claims":[{"audience":"patient"|"clinician","text":"...","feature":"path"}]} with 5-8 claims per audience.'
 )
-
-
-CLAIMS_TOOL = {
-    "name": "submit_claims",
-    "description": "Submit the report claims. Each claim references exactly one value in the summary JSON.",
-    "input_schema": {
-        "type": "object",
-        "properties": {"claims": {"type": "array", "items": {
-            "type": "object",
-            "properties": {"audience": {"type": "string", "enum": list(AUDIENCES)},
-                           "text": {"type": "string"}, "feature": {"type": "string"}},
-            "required": ["audience", "text", "feature"]}}},
-        "required": ["claims"]},
-}
 
 
 def anthropic_llm():
@@ -217,14 +209,11 @@ def anthropic_llm():
     client = anthropic.Anthropic(timeout=40.0, max_retries=1)
 
     def call(prompt: str) -> str:
-        # Forced tool use: the model must answer with structured input matching CLAIMS_TOOL's schema,
-        # so there is no prose or code fence around the JSON to strip.
-        msg = client.messages.create(model=MODEL, max_tokens=3000, system=SYSTEM, tools=[CLAIMS_TOOL],
-                                     tool_choice={"type": "tool", "name": CLAIMS_TOOL["name"]},
+        # Sonnet 5.5 thinks by default and the thinking ate the 2000-token budget, truncating the JSON
+        # (verified live on Anish's machine 06:30 EST). "between_tools" turns pre-answer thinking off on this model.
+        msg = client.messages.create(model=MODEL, max_tokens=4000, system=SYSTEM,
+                                     thinking={"type": "between_tools"},
                                      messages=[{"role": "user", "content": prompt}])
-        for b in msg.content:
-            if getattr(b, "type", None) == "tool_use":
-                return json.dumps(b.input)
         return "".join(getattr(b, "text", "") for b in msg.content)
     return call
 
@@ -298,6 +287,7 @@ def build_report(ctx: dict, llm=None) -> dict:
     llm = llm or anthropic_llm()
     key = _ctx_key(ctx)
     attempts = []
+    last_verified = None
     if llm is not None:
         prompt = json.dumps(ctx, default=str)
         for attempt in range(1 + MAX_RETRIES):
@@ -322,6 +312,19 @@ def build_report(ctx: dict, llm=None) -> dict:
             attempts.append(f"attempt {attempt + 1}: {len(bad)} unverified claims")
             prompt = (json.dumps(ctx, default=str) + "\n\nYour previous claims failed verification:\n"
                       + "\n".join(bad[:20] or ["- too few claims per audience"]) + "\nFix them and return JSON only.")
+            last_verified = verified
+    # Salvage: keep only verified claims when enough remain for each audience (every shown number verified).
+    if last_verified is not None:
+        kept = [c for c in last_verified if c["verified"]]
+        if all(sum(c["audience"] == a for c in kept) >= MIN_LLM_CLAIMS_PER_AUDIENCE for a in AUDIENCES):
+            out = render(ctx, kept, "llm")
+            out["attempts"] = len(attempts)
+            out["dropped_claims"] = len(last_verified) - len(kept)
+            if use_default:
+                if len(_CACHE) >= _CACHE_MAX:
+                    _CACHE.pop(next(iter(_CACHE)))
+                _CACHE[key] = out
+            return out
     out = template_report(ctx)
     if attempts:
         out["llm_attempts"] = attempts

@@ -1,16 +1,21 @@
 # Context log (newest first)
 
-## 2026-12-12 07:30 EST - scheduled check (branch `scheduled-checks`)
-- **Tests (main @a35c81a):** motor-core `npx vitest run` 70/70 pass; backend `pytest -q` 166/166 pass; frontend `npm ci && npm run build` succeeds (9 routes).
-- **Progress:** Tier 1-3 built and reviewed (ahead). Live on Anish's Mac as of 06:40; first real webcam take counted 11 taps. **Behind:** go/no-go not closed (needs Anish's own tap count vs app, 3 takes, +/-1); AI report fix not yet confirmed on his machine. **At risk:** deploy (noon, needs accounts), validation recordings, demo video; feature freeze 12 PM, submit 4:30 PM.
-- **Next action:** Anish finishes the go/no-go (3 x 10 s at /test, count himself), then starts deploy per `deploy/CHECKLIST.md`.
-- **Research:** no new camera-based PD/HD motor-monitoring launch found for Dec 2026. Cleared rivals are phone-sensor (Neu Health tremor 510(k)) or wearables (Empatica/PKG CE MDR, NeuroRPM); video tools (VisionMD, arXiv tapping work) are research-only; HD work is research-only. Pitch: no install, no hardware, dose-timed, video stays on device; don't claim "first". See `docs/research/competitors-camera-motor-monitoring.md`.
+## 2026-12-12 10:45 EST - dashboard index chart matches the change detector
+- **Problem (from Anish's screenshot):** the top "Overall movement" chart drew 16 red "outside range" diamonds, mostly quick checks taken when the medication had worn off, while "What changed" says only 1 real change. Contradicted the core story.
+- **Fix:** backend `index_series` items now carry `hours_since_dose` and `in_window` (+1 test, 170 backend). Chart: only comparable (in-window) checks can be red; the 15 off-window checks are hollow circles labeled "Taken outside 1-3 h after a dose: medication timing, never flagged"; legend/screen-reader text in EN/ES/HI. Demo now shows 1 red diamond + 15 hollow.
+- **Verified:** frontend build/lint/31 tests, 3 static oracles, e2e smoke, screenshot of the chart.
 
-## 2026-12-12 06:40 EST - live on Anish's Mac; AI report path fixed
-- **Verified on Anish's Mac (built-in browser + his terminals):** backend + frontend running; /api proxy works; demo dashboard shows the one seeded change (right-hand tap size) with the dose-matching note; report 25/25 verified; first real webcam take exported (30 fps, 92% hand coverage, quality ok, 11 taps counted at 1.4/s, irregular) - waiting for Anish's own count for the go/no-go.
-- **Bug 1 fixed:** "Regenerate with AI" fell back to the template: all 3 Claude replies failed `JSONDecodeError`. Now uses forced tool use (`submit_claims` tool with a JSON schema), tolerant parsing (code fences/prose), and logs a short excerpt of a bad reply. +2 tests (166 backend).
-- **Bug 2 fixed:** 3 LLM attempts took ~44 s and the Next /api proxy cut the request (500). `experimental.proxyTimeout = 150 s`; verified a 45 s backend reply passes through the proxy.
-- **Anish:** `git pull`, restart backend (with a NEW key, the old one was exposed in chat) and `npm run dev`; press "Regenerate with AI" once.
+## 2026-12-12 10:02 EST - feature freeze moved to 3:00 PM; API key rotated
+- **Decision (Anish):** feature freeze is now **3:00 PM EST** (was noon). Submit target still 4:30 PM, hard close 5:00 PM.
+- **Key:** Anish rotated the Anthropic key (old one was exposed in chat); new key goes in `backend/.env` (gitignored).
+- **Next:** restart backend with `--env-file .env` to load the merged AI-report code; then deploy, recordings, video, Devpost.
+
+## 2026-12-12 09:55 EST - GO confirmed; AI report fix merged (live-verified version)
+- **Go/no-go PASSED (~06:30):** Anish ran the live tap test on his webcam; it works. Staying on MotorPrint.
+- **AI report root cause (found and live-verified on Anish's Mac by his Codex session, 06:30):** claude-sonnet-5-5 thinks by default; the thinking used the whole max_tokens=2000, the JSON came back truncated, every attempt failed with JSONDecodeError and the report silently fell back to the template. Fix: `thinking={"type":"between_tools"}` (no pre-answer thinking on this model), max_tokens 4000, prompt lists the verifier's banned words and "N hours post-dose" phrasing, and after retries keep only verified claims if >= 3 per audience remain (`dropped_claims`), else template. Live: 3/3 direct runs generated_by=llm with all claims verified (13/13, 10/10, 13/13) in 13-21 s; through localhost:3000 regenerate 200 in 18 s, then GET /report serves the cached AI report.
+- **Lead merge (this commit):** took that live-verified call + salvage; dropped the lead's untested forced-tool-use variant from 06:40 (could conflict with thinking); kept the lead's tolerant parsing (code fences/prose) and failure logging; `experimental.proxyTimeout: 150_000` in `frontend/next.config.ts`. Tests: `backend/tests/test_llm_salvage.py` (+1 fenced-reply case); backend 169 passed; all backend oracles + parity pass.
+- **Local run:** backend can load the key from `backend/.env` (gitignored): `.venv/bin/uvicorn app.main:app --port 8000 --env-file .env`.
+- **Next (by 4:30 PM):** deploy after noon freeze (set ANTHROPIC_API_KEY on the host), slow-mo + test-retest recordings, demo video, Devpost.
 
 ## 2026-12-12 06:15 EST - frontend proxies /api to the backend (same origin)
 - **Why:** on Anish's Mac the app on :3000 could not call the backend on :8000 from the Claude desktop browser pane (ERR_BLOCKED_BY_CLIENT on the cross-origin call). Backend itself verified on his machine: health, seed, summary (only right-hand amplitude flagged), dose-response 0.5/3.8 h, report 25/25, PDF, validation.

@@ -211,8 +211,12 @@ def build_summary(sessions, retest_pool=None, doses=None) -> dict:
             if hand in baseline:
                 hand_idx.append(float(np.mean([POLARITY[k] * z(hand, k, f[k]) for k in INDEX_FEATURES])))
         if per_hand:
+            h_dose = hours.get(s.id) if hours else None
             index_series.append({"session_id": s.id, "recorded_at": _iso(s.recorded_at), "kind": s.kind,
-                                 "index": round(float(np.mean(hand_idx)), 3) if hand_idx else None})
+                                 "index": round(float(np.mean(hand_idx)), 3) if hand_idx else None,
+                                 "hours_since_dose": None if h_dose is None else round(h_dose, 3),
+                                 # in_window: used for change flags (always True when there is no dose matching)
+                                 "in_window": dose_matching["method"] != "on_window" or s.id in compare_ids})
 
     index_mdc = None
     if baseline:  # averaged over hands, since each hand has its own scale

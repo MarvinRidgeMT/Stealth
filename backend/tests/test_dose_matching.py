@@ -84,3 +84,14 @@ def test_patient_summary_mentions_flagged_amplitude_change(client):
     assert r["verified_count"] == r["total_claims"]
     amp = [c for c in r["claims"] if c["audience"] == "patient" and "tap size" in c["text"]]
     assert amp and "lower" in amp[0]["text"] and amp[0]["verified"]
+
+
+def test_index_series_marks_dose_window(client):
+    pid = client.post("/api/demo/seed").json()["patient_id"]
+    s = client.get(f"/api/patients/{pid}/summary").json()
+    pts = s["index_series"]
+    assert all("in_window" in p and "hours_since_dose" in p for p in pts)
+    outside = [p for p in pts if not p["in_window"]]
+    assert len(outside) == s["dose_matching"]["n_excluded"]
+    lo, hi = s["dose_matching"]["window_h"]
+    assert all(p["hours_since_dose"] is None or not (lo <= p["hours_since_dose"] <= hi) for p in outside if p["kind"] == "quick")

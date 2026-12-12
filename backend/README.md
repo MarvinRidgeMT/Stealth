@@ -130,3 +130,9 @@ the scanned prose); clients must display it.
   then add that patient to the cohort.
 - Existing databases are upgraded at startup (`app.db.add_missing_columns`): adds `patients.validation_cohort`
   and `sessions.client_id` with its unique index. No other migrations are run.
+
+
+## API key for AI-written reports (optional)
+
+Put `ANTHROPIC_API_KEY=...` in `backend/.env` (gitignored) and start with
+`python -m uvicorn app.main:app --port 8000 --env-file .env`. Without a key, reports use the verified template.
