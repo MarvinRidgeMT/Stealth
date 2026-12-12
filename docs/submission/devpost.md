@@ -85,7 +85,7 @@ The demo patient in the dashboard is invented and labeled **"Synthetic demo data
 - Tap counts exact (0 error) on all 108 synthetic benchmark runs at 30 and 60 fps.
 - TypeScript and Python tap analysis match exactly on every shared fixture.
 - Demo patient report: 25 of 25 claims verified.
-- 156 automated tests passing (70 motor-core, 75 backend, 11 frontend).
+- 213 automated tests passing (70 motor-core, 113 backend, 30 frontend).
 - A change detector that ignores medication timing and still finds the real change (49 of 50 seeds, 0 false flags).
 - Everything works with the video staying on the device.
 
@@ -130,10 +130,10 @@ value changes, update it here and in the text above.
 | Max uploaded signal points | `backend/app/features/tap.py` `MAX_SERIES_POINTS` | 600 |
 | Gap filled at most | `backend/app/features/tap.py` `MAX_GAP_MS` | 100 ms |
 | motor-core tests | `cd packages/motor-core && npx vitest run` | 70 passed |
-| Backend tests | `cd backend && python -m pytest -q` | 75 passed |
-| Frontend tests | `cd frontend && npm test` | 11 passed |
-| Total automated tests | sum of the three rows above | 156 |
-| TS/Python parity | `backend/tests/test_parity_fixtures.py` (in the 75) | exact match on all tap fixtures |
+| Backend tests | `cd backend && python -m pytest -q` | 113 passed |
+| Frontend tests | `cd frontend && npm test` | 30 passed |
+| Total automated tests | sum of the three rows above | 213 |
+| TS/Python parity | `backend/tests/test_parity_fixtures.py` (in the 113) | exact match on all tap fixtures |
 | Demo patient: sessions / doses | `measure_numbers.py` (`POST /api/demo/seed`, then GET sessions/doses) | 45 sessions, 42 doses |
 | Dose-matching window | `measure_numbers.py` (`summary.dose_matching`) | 1-3 h after the last dose |
 | Demo: matched checks / excluded checks | same | 27 matched, 15 outside the window |
