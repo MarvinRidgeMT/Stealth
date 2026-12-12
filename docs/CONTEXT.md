@@ -1,5 +1,10 @@
 # Context log (newest first)
 
+## 2026-12-12 10:02 EST - feature freeze moved to 3:00 PM; API key rotated
+- **Decision (Anish):** feature freeze is now **3:00 PM EST** (was noon). Submit target still 4:30 PM, hard close 5:00 PM.
+- **Key:** Anish rotated the Anthropic key (old one was exposed in chat); new key goes in `backend/.env` (gitignored).
+- **Next:** restart backend with `--env-file .env` to load the merged AI-report code; then deploy, recordings, video, Devpost.
+
 ## 2026-12-12 09:55 EST - GO confirmed; AI report fix merged (live-verified version)
 - **Go/no-go PASSED (~06:30):** Anish ran the live tap test on his webcam; it works. Staying on MotorPrint.
 - **AI report root cause (found and live-verified on Anish's Mac by his Codex session, 06:30):** claude-sonnet-5-5 thinks by default; the thinking used the whole max_tokens=2000, the JSON came back truncated, every attempt failed with JSONDecodeError and the report silently fell back to the template. Fix: `thinking={"type":"between_tools"}` (no pre-answer thinking on this model), max_tokens 4000, prompt lists the verifier's banned words and "N hours post-dose" phrasing, and after retries keep only verified claims if >= 3 per audience remain (`dropped_claims`), else template. Live: 3/3 direct runs generated_by=llm with all claims verified (13/13, 10/10, 13/13) in 13-21 s; through localhost:3000 regenerate 200 in 18 s, then GET /report serves the cached AI report.
