@@ -29,6 +29,12 @@ from . import validation as validation_mod
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     add_missing_columns(engine)
+    # Serverless hosts (Vercel) run several instances, each with its own /tmp SQLite file. With DEMO_PATIENT_ID
+    # set, every instance seeds the same synthetic patient under that fixed id, so any instance can serve it.
+    if os.environ.get("DEMO_PATIENT_ID"):
+        from .db import SessionLocal
+        with SessionLocal() as db:
+            _seed_demo(db, fresh=False)
     yield
 
 
@@ -298,6 +304,10 @@ def set_validation_cohort(pid: str, body: CohortIn, x_admin_key: str | None = He
 @app.post("/api/demo/seed", status_code=201)
 def demo_seed(fresh: bool = False, db: DBSession = Depends(get_db)):
     """Reuses the existing synthetic patient (review R19) unless ?fresh=1, which replaces it."""
+    return _seed_demo(db, fresh)
+
+
+def _seed_demo(db: DBSession, fresh: bool) -> dict:
     existing = db.query(models.Patient).filter_by(synthetic=True).order_by(models.Patient.created_at.desc()).all()
     if existing and not fresh:
         return {"patient_id": existing[0].id}
@@ -305,7 +315,8 @@ def demo_seed(fresh: bool = False, db: DBSession = Depends(get_db)):
         db.delete(old)
     db.flush()
     demo = build_demo()
-    p = models.Patient(**demo["patient"])
+    fixed_id = os.environ.get("DEMO_PATIENT_ID")
+    p = models.Patient(**demo["patient"], **({"id": fixed_id} if fixed_id else {}))
     db.add(p); db.flush()
     db.add_all(models.Dose(patient_id=p.id, taken_at=t, label="levodopa") for t in demo["doses"])
     db.add_all(models.Session(patient_id=p.id, **s) for s in demo["sessions"])

@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 16:46 EST - deployed on Vercel; demo patient seeded on every serverless instance
+- **Live:** frontend https://motorprint-ten.vercel.app (Vercel project `motorprint`, root `frontend`, env `BACKEND_URL`), backend https://motorprint-api.vercel.app (project `motorprint-api`, root `backend`, env `DATABASE_URL=sqlite:////tmp/motorprint.db`, `FRONTEND_ORIGIN`, `DEMO_PATIENT_ID`). Submitted: https://devpost.com/software/motorprint
+- **Problem:** Vercel runs several backend instances, each with its own /tmp SQLite; the demo patient existed on one only, so summary/dose-response 404'd about half the time.
+- **Fix:** with `DEMO_PATIENT_ID` set, startup seeds the synthetic patient under that fixed id on every instance; `/api/demo/seed` returns the same id. Unset = old behavior.
+- **Verified:** backend 170 passed; two fresh instances both serve patient, summary, dose-response, sessions (200).
+- **Blockers/next:** user-created patients and saved checks still live per instance (/tmp is not shared); a hosted Postgres is the real fix after judging.
+
 ## 2026-12-12 10:45 EST - dashboard index chart matches the change detector
 - **Problem (from Anish's screenshot):** the top "Overall movement" chart drew 16 red "outside range" diamonds, mostly quick checks taken when the medication had worn off, while "What changed" says only 1 real change. Contradicted the core story.
 - **Fix:** backend `index_series` items now carry `hours_since_dose` and `in_window` (+1 test, 170 backend). Chart: only comparable (in-window) checks can be red; the 15 off-window checks are hollow circles labeled "Taken outside 1-3 h after a dose: medication timing, never flagged"; legend/screen-reader text in EN/ES/HI. Demo now shows 1 red diamond + 15 hollow.
