@@ -1,5 +1,11 @@
 # Context log (newest first)
 
+## 2026-12-12 01:30 EST - scheduled check (branch `scheduled-checks`)
+- **Tests:** motor-core `npx vitest run` 26/26 pass; backend `pytest -q` 33/33 pass (MotorPrint backend). `frontend/` not on main yet, so no build run.
+- **Progress:** Tier 1 motor-core + backend on track (verified, committed). Frontend Tier 1 still uncommitted = **at risk for the 3 AM go/no-go** (needs the `/test` page with live TapStream + a real webcam). Tier 2/3 agents running; nothing committed yet, on track for 11 AM if frontend lands by ~3.
+- **Next action:** land the frontend `/test` page (camera + live tap count) and have Anish run it on a laptop before 3 AM.
+- **Research:** MediaPipe tapping accuracy - timing features are reliable (frequency ICC 0.80), amplitude is not (CCC 0.49); speed/low fps is the main failure. Fixes: request 60 fps, reject sessions with effective fps < 25, angle/hand-size-normalised amplitude, hand-presence gate. See `docs/research/mediapipe-tapping-accuracy.md`.
+
 ## 2026-12-12 01:25 EST - motor-core + backend verified and committed; Tier 2/3 agents running
 - **User:** asleep since 01:14; asked lead to keep going on autopilot and cover everything.
 - **Verified (lead re-ran independent oracles):** motor-core 26 tests + 15-check ground-truth oracle + tsc + 7 tap fixtures; backend 33 tests + API oracle (incl. 600-point cap, cascade delete, synthetic seed with 31 sessions). TS vs Python tap features match exactly on 7 fixtures (PARITY_OK 7).
