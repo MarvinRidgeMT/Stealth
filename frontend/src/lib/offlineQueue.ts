@@ -1,13 +1,14 @@
 "use client";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { SessionBody } from "./api";
-import { claim, newClientId } from "./queueClaim";
+import { claim, newClientId, withClientId } from "./queueClaim";
 
 /**
  * Sessions saved while offline. Holds measurements only (features + downsampled series), never video or audio.
- * Each item has a clientId (uuid). The backend schema forbids extra fields, so the clientId is not sent; it is
- * used here to stop two tabs (or two flushes) sending the same item: a cross-tab lock (navigator.locks) plus an
- * in-flight claim written atomically in IndexedDB before each POST.
+ * Each item has a clientId (uuid). It is sent as the session's client_id, so the server stores one session per
+ * clientId even when a response is lost and the item is sent again (review N5). Locally it also stops two tabs
+ * (or two flushes) sending the same item: a cross-tab lock (navigator.locks) plus an in-flight claim written
+ * atomically in IndexedDB before each POST.
  */
 type Queued = { id?: number; clientId: string; patientId: string | null; body: SessionBody; queuedAt: string; inflightAt?: number; inflightBy?: string };
 
@@ -26,7 +27,8 @@ function db() {
 }
 
 export async function enqueueSession(item: { patientId: string | null; body: SessionBody }) {
-  await (await db()).add("sessions", { ...item, clientId: newClientId(), queuedAt: new Date().toISOString() });
+  const body = withClientId(item.body); // keeps the client_id of the failed direct save, if it had one
+  await (await db()).add("sessions", { ...item, body, clientId: body.client_id, queuedAt: new Date().toISOString() });
   notify();
 }
 
@@ -58,13 +60,15 @@ async function release(d: IDBPDatabase<QueueDB>, key: number) {
   await tx.done;
 }
 
-async function flushOnce(post: (patientId: string | null, body: SessionBody) => Promise<"sent" | "drop" | "retry">) {
+type Post = (patientId: string | null, body: SessionBody, clientId: string) => Promise<"sent" | "drop" | "retry">;
+
+async function flushOnce(post: Post) {
   const d = await db();
   const keys = await d.getAllKeys("sessions");
   for (const key of keys) {
     const it = await claimItem(d, key);
     if (!it) continue; // already sent, or another tab has it
-    const r = await post(it.patientId, it.body);
+    const r = await post(it.patientId, it.body, it.clientId);
     if (r === "retry") {
       await release(d, key);
       break;
@@ -75,7 +79,7 @@ async function flushOnce(post: (patientId: string | null, body: SessionBody) => 
 }
 
 /** Sends queued sessions in order, one tab at a time. Stops at the first one that still can't reach the server. */
-export async function flushQueue(post: (patientId: string | null, body: SessionBody) => Promise<"sent" | "drop" | "retry">) {
+export async function flushQueue(post: Post) {
   if (flushing) return;
   flushing = true;
   try {

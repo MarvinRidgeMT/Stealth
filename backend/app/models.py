@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -24,6 +24,9 @@ class Patient(Base):
     condition: Mapped[str | None] = mapped_column(String(10), nullable=True)
     language: Mapped[str] = mapped_column(String(20), default="en")
     synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Curated test-retest cohort for the public /api/validation numbers (review N3). Set ONLY through the
+    # admin endpoint (X-Admin-Key) or `python -m app.cohort`; never through the public API.
+    validation_cohort: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     sessions: Mapped[list["Session"]] = relationship(back_populates="patient", cascade="all, delete-orphan", passive_deletes=True)
     doses: Mapped[list["Dose"]] = relationship(back_populates="patient", cascade="all, delete-orphan", passive_deletes=True)
@@ -31,13 +34,18 @@ class Patient(Base):
 
 class Session(Base):
     __tablename__ = "sessions"
-    __table_args__ = {"sqlite_autoincrement": True}  # never reuse ids of deleted rows
+    __table_args__ = (
+        # Idempotent saves (review N5): one session per (patient, client_id). NULL client_ids never collide.
+        Index("uq_sessions_patient_client", "patient_id", "client_id", unique=True),
+        {"sqlite_autoincrement": True},  # never reuse ids of deleted rows
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     patient_id: Mapped[str] = mapped_column(String(32), ForeignKey("patients.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(10))
     recorded_at: Mapped[datetime] = mapped_column(DateTime, index=True)  # naive UTC
     analyses: Mapped[list] = mapped_column(JSON)
     voice: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    client_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     patient: Mapped[Patient] = relationship(back_populates="sessions")
 

@@ -44,7 +44,7 @@ def test_llm_path_verifies_and_falls_back(monkeypatch):
     out = generate.build_report(ctx, llm=bad_llm)
     assert len(calls) == 3 and out["generated_by"] == "template"
 
-    good = [{"audience": a, "text": f"Tapping speed was 2.4 taps per second ({a}).", "feature": "latest.right.rateHz"}
+    good = [{"audience": a, "text": f"Tapping speed was 2.4 taps per second ({a[:3]} view).", "feature": "latest.right.rateHz"}
             for a in ("patient", "clinician") for _ in range(3)]
     out = generate.build_report(ctx, llm=lambda p: "```json\n" + json.dumps({"claims": good}) + "\n```")
     assert out["generated_by"] == "llm" and out["verified_count"] == out["total_claims"] == 6

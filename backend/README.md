@@ -33,7 +33,7 @@ demo). Postgres: drop the tables by hand. Browsers holding an old numeric id get
 | POST | /api/patients | `{display_name (1-80 chars), condition?: PD\|HD\|other, language?}` -> 201 Patient `{id: string (32 hex), ...}` |
 | GET | /api/patients | admin only: 404 unless `ADMIN_KEY` is set and `X-Admin-Key` matches |
 | GET/DELETE | /api/patients/{id} | DELETE cascades sessions + doses -> `{deleted:true}`; synthetic patient -> 403 |
-| POST/GET | /api/patients/{id}/sessions | `{kind: full\|quick\|retest, recorded_at, analyses: Analysis[] (<= 12), voice?}`; GET newest first. `retest` = repeated same-day trials, used only for ICC/SEM/MDC. POST to the synthetic patient -> 403 |
+| POST/GET | /api/patients/{id}/sessions | `{kind: full\|quick\|retest, recorded_at, analyses: Analysis[] (<= 12), voice?, client_id?}`; GET newest first. `client_id` (optional, `[A-Za-z0-9_-]{1,64}`, the client's uuid) is an idempotency key: unique per patient, a repeat POST with the same value returns the stored session with **200** instead of creating a duplicate (201 for a new one). `retest` = repeated same-day trials, used only for ICC/SEM/MDC. POST to the synthetic patient -> 403 |
 | POST/GET | /api/patients/{id}/doses | `{taken_at, label? (<= 80 chars)}`; POST to the synthetic patient -> 403 |
 | GET | /api/patients/{id}/summary | `{baseline, baseline_sd, mdc, mdc_source, sem, icc?, latest, changes:[{feature, hand, baseline, latest, delta, z, mdc, trend_delta, trend_method, exceeds_mdc, direction, better, latest_session_id, latest_recorded_at, latest_hours_since_dose, n_checks}], index_series, index_mdc, index_formula, dose_matching:{method: on_window\|none, window_h, n_baseline, n_latest, n_excluded?, note}, excluded_quality:{sessions, analyses}}` |
 | GET | /api/patients/{id}/dose-response | `{points:[{session_id, hours_since_dose, index}], curve:[{h, fit, lo, hi}], time_to_on_h, wearing_off_h, peak_h, off_level, threshold, definition, method, note?}` |
@@ -41,7 +41,8 @@ demo). Postgres: drop the tables by hand. Browsers holding an old numeric id get
 | POST | /api/patients/{id}/report/regenerate | the only route that calls the LLM; same body as GET /report. 429 + `Retry-After` if called again within 60 s for the patient or more than 10 times a minute overall |
 | GET | /api/patients/{id}/report.pdf | clinician PDF: banner if synthetic, verified summary, trend + dose-response charts, feature table, "N of N claims verified", disclaimer footer on every page |
 | GET | /api/patients/{id}/fhir | FHIR R4 Bundle (collection) of Observations, one per session per feature, UCUM units, subject `Patient/{id}` |
-| GET | /api/validation | `{benchmark:{cases, n, mae, max_abs_err, by_fps}, slowmo:{status}, test_retest:{features:{f:{icc, sd, sem, mdc, n_groups, k}}}}` |
+| GET | /api/validation | `{benchmark:{cases, n, mae, max_abs_err, by_fps}, slowmo:{status}, test_retest:{features:{f:{icc, sd, sem, mdc, n_groups, k}}, n_sessions, note?}}` (curated cohort only) |
+| PUT | /api/admin/patients/{id}/validation-cohort | admin only (`X-Admin-Key`); `{validation_cohort: bool}` |
 | POST | /api/demo/seed | synthetic 2-week PD patient ("Synthetic demo data", `synthetic: true`) -> `{patient_id}`; reuses the existing one; `?fresh=1` replaces it |
 
 Unknown patient -> 404. Invalid Analysis/Quality/Features, series `t`/`v` length mismatch, > 600 series points or
@@ -61,7 +62,7 @@ Change detector (`app/summary.py`, full formulas in its docstring)
 - SEM = SD * sqrt(1 - ICC(3,1)); MDC95 = 1.96 * sqrt(2) * SEM. ICC(3,1) (`app/stats.py`, numpy; cross-checked
   against pingouin in tests) over `retest` sessions grouped by patient + hand + day. `mdc_source`:
   `test_retest` (this patient's own retest data) > `placeholder` (documented SEMs). Other patients' retest data
-  is never pooled into a patient's flags (anyone could post it); `GET /api/validation` still shows the cohort.
+  is never pooled into a patient's flags (anyone could post it); `GET /api/validation` shows only the curated cohort (below).
 - Quality gate: tap analyses with `quality.ok == false` are stored and listed but excluded from baseline,
   latest, trend, index, dose-response and the report; `excluded_quality` counts them.
 - `exceeds_mdc` only if |latest - baseline| > MDC95 **and** the robust trend level (Theil-Sen over the last
@@ -119,4 +120,13 @@ the scanned prose); clients must display it.
 - Input caps: body 1 MB (413), 12 analyses per session, 600 series points/events, strings 80-200 chars,
   NaN/Infinity rejected. Rate limits are in memory (single process; reset on restart), only on report
   regeneration. There is no per-IP limit on other routes; put the API behind a proxy with limits for real use.
-- `GET /api/validation` aggregates retest sessions from all patients for the validation page (display only).
+- `GET /api/validation` test-retest numbers use only the **curated validation cohort**: patients with
+  `validation_cohort = true`. The public API cannot set it (extra fields are rejected); it is set only by
+  - HTTP: `PUT /api/admin/patients/{id}/validation-cohort` with body `{"validation_cohort": true|false}` and header
+    `X-Admin-Key: $ADMIN_KEY` (404 when `ADMIN_KEY` is unset or wrong), or
+  - CLI (same `DATABASE_URL` as the API): `python -m app.cohort list | add <id>... | remove <id>...`.
+  The cohort starts empty, so the page reports "No validation recordings yet." (`test_retest.note`) until
+  real retest recordings are added to it. Record the retest sessions (kind `retest`) on a dedicated patient,
+  then add that patient to the cohort.
+- Existing databases are upgraded at startup (`app.db.add_missing_columns`): adds `patients.validation_cohort`
+  and `sessions.client_id` with its unique index. No other migrations are run.

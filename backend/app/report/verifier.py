@@ -9,6 +9,10 @@ Rules, in order:
    and any medication word (dose/medication/levodopa/pill/tablet/...) together with an advice, amount or timing
    word (take/skip/adjust/change/increase/decrease/delay/move/earlier/later/more/less/consider/talk/timing/...).
    Hyphenated compounds ("post-dose", "dose-response") are descriptive and do not count as medication words.
+   Fail closed (review N2): also rejected are interpretive/evaluative framing (normal/abnormal, healthy, typical,
+   looks like, concerning, weak/strong, condition, PD/HD, treatment/therapy, ...), any named medicine or medicine
+   noun (pill, tablet, medication, levodopa, carbidopa, ...), a bare "dose" with any timing or meal word
+   (before/after/morning/breakfast/taken/hours/...; write "post-dose"), and referrals (doctor, neurologist, tell).
 2. The path must resolve to a single value (number, bool, string or null), not an object or list.
 3. Numbers: every number in the text must equal the referenced value within the rounding of the number as
    written (n with d decimals matches v if |n - v| <= 0.5 * 10^-d). Magnitudes are compared; a written sign
@@ -27,6 +31,12 @@ Rules, in order:
    rose/fell, went up/down, dropped, declined) follow the sign; valued words (improved/better/gained,
    worse/worsened/deteriorated) follow sign x POLARITY of the change's feature. A direction word with no change
    to check against, or a valued word for a feature with no known polarity, is rejected.
+6. Fail closed on wording the rules above cannot check (review N2): any direction or no-change word in a claim
+   that also contains a negation (not/no/never/n't/neither/nor/without) is rejected; comparative or evaluative
+   words outside the lexicon (quicker, stronger, steadier, more/less X, -est superlatives, X-er than, good/bad)
+   are rejected; larger/bigger/smaller only for yes/no values; no-change words (same/stable/unchanged/steady)
+   only when the referenced change rounds to 0.0. "and a half" after a number word is parsed (three and a half
+   = 3.5); any other half/twice/double is a multiplier and is rejected.
 """
 from __future__ import annotations
 
@@ -40,6 +50,10 @@ _ADVICE = (r"(?:take|takes|taking|skip\w*|adjust\w*|chang(?:e|es|ing)|increas\w*
            r"reduc\w*|cut|delay\w*|mov(?:e|ing)|shift\w*|split\w*|doubl\w*|halv\w*|stop\w*|"
            r"switch\w*|miss\w*|add\w*|consider\w*|should|must|need|try|talk\w*|ask\w*|discuss\w*|"
            r"earlier|later|sooner|more|less|fewer|extra|timing|retim\w*|resched\w*)")
+# Timing and meal words (review N2): with a bare dose word they read as dosing advice.
+_TIMING = (r"(?:before|after|earlier|later|sooner|when|time|times|timing|timed|morning|evening|night|nightly|bedtime|"
+           r"noon|midday|daily|am|pm|o'clock|breakfast|lunch|dinner|supper|meals?|food|eat\w*|snack\w*|stomach|"
+           r"protein|empty|full|taken|take|takes|taking|schedul\w*|hours?|h|minutes?|min|next|last|first|every|each)")
 _DISEASE = r"(?:parkinson|huntington|disease|chorea|bradykinesi|dyskinesi|dystonia|essential\s+tremor)"
 BANNED = [
     (re.compile(r"diagnos", re.I), "diagnosis"),
@@ -61,16 +75,53 @@ BANNED = [
                 r"a\s+bigger|a\s+smaller|extra)\b", re.I), "medication advice"),
     (re.compile(r"\b(?:stop|start|quit)\s+taking\b", re.I), "medication advice"),
     (re.compile(r"\byou\s+should\b|\bshould\s+(?:take|use|switch|try|see|call)\b", re.I), "advice"),
+    # review N2: fail closed on interpretive / medical framing. Claims describe measurements only.
+    (re.compile(r"\b(?:abnormal\w*|normal\w*|healthy|unhealthy|typical\w*|atypical\w*|concerning|worr\w+|alarming|"
+                r"looks?\s+like|look(?:s|ing)?\s+as\s+if|seems?\s+like|resembl\w*|typical\s+of|pd|hd|"
+                r"condition\w*|illness\w*|disorder\w*|therap\w*|treat\w*|cure\w*|risk\w*|"
+                r"weak\w*|strong\w*|impair\w*|deficit\w*|patholog\w*|clinical(?:ly)?\s+significant)\b", re.I),
+     "clinical interpretation"),
+    # named medicines and medicine nouns are never part of a measurement claim (hyphenated "post-dose" is fine)
+    (re.compile(r"(?<![-\w])(?:pills?|tablets?|capsules?|medicines?|medications?|meds|levodopa|carbidopa|sinemet|"
+                r"rytary|madopar|prescriptions?|drugs?|tetrabenazine|deutetrabenazine|valbenazine|agonists?)(?![-\w])",
+                re.I), "medication"),
+    # a bare "dose" together with any timing or meal word reads as dosing advice (use "post-dose" instead)
+    (re.compile(rf"(?<![-\w])(?:doses?|dosage|dosing)(?![-\w])(?=.*\b{_TIMING}\b)|\b{_TIMING}\b(?=.*(?<![-\w])"
+                rf"(?:doses?|dosage|dosing)(?![-\w]))", re.I | re.S), "medication timing"),
+    # referrals and instructions are added by the app, never by a claim
+    (re.compile(r"\b(?:doctor|neurolog\w*|physician|clinician|nurse|specialist|gp|tell|call|see\s+your|contact)\b",
+                re.I), "advice"),
 ]
 # Neutral direction words: sign of the change.
-UP = re.compile(r"\b(?:faster|increas\w*|higher|rose|risen|rising|went\s+up|gone\s+up|grew|grown|climbed)\b", re.I)
-DOWN = re.compile(r"\b(?:slower|decreas\w*|lower|fell|fallen|dropped|declin\w*|went\s+down|gone\s+down|shrank|"
-                  r"shrunk|reduced)\b", re.I)
+UP = re.compile(r"\b(?:faster|increas\w*|higher|rose|rises?|risen|rising|(?:go|goes|going|went|gone)\s+up|"
+                r"grew|grow|grows|growing|grown|climb\w*|speed\w*\s+up|sped\s+up|rais\w*|boost\w*)\b", re.I)
+DOWN = re.compile(r"\b(?:slower|decreas\w*|lower|lowered|fell|falls?|fallen|falling|drop\w*|declin\w*|"
+                  r"(?:go|goes|going|went|gone)\s+down|slow\w*\s+down|shr[iau]nk\w*|reduc\w*|dip\w*|"
+                  r"slip\w*|sank|sink\w*|sunk)\b", re.I)
 # Valued direction words: sign of the change times the feature's polarity (+1 higher is better).
 GOOD = re.compile(r"\b(?:improv\w*|better|gain\w*)\b", re.I)
 BAD = re.compile(r"\b(?:worse\w*|worsen\w*|deteriorat\w*)\b", re.I)
 POLARITY = {"rateHz": 1, "meanAmplitude": 1, "amplitudeCV": -1, "decrementRatio": 1, "itiCV": -1,
             "decrementSlopePct": 1, "hesitations": -1, "itiMeanMs": -1, "index": 1}
+# Steady words claim "no change": allowed only when the referenced change rounds to zero (0.0).
+STEADY = re.compile(r"\b(?:same|similar|stable|steady|unchanged|constant|flat|consistent|no\s+change)\b", re.I)
+# Size comparisons against day-to-day variation: only for yes/no values (checked by the boolean rule below).
+SIZE_CMP = re.compile(r"\b(?:larger|bigger|smaller)\b", re.I)
+# Comparative / evaluative words outside the known lexicon cannot be checked: reject (review N2, fail closed).
+KNOWN_CMP = {"faster", "slower", "higher", "lower", "larger", "bigger", "smaller", "better", "worse"}
+UNKNOWN_CMP = re.compile(r"\b(?:quicker|quickest|speedier|stronger|weaker|steadier|shakier|smoother|rougher|"
+                         r"clumsier|stiffer|looser|easier|harder|greater|lesser|fewer|more|less|most|least|best|worst|"
+                         r"fastest|slowest|highest|lowest|largest|smallest|biggest|good|bad|poor\w*|great|fine|ok|"
+                         r"okay|excellent|perfect|great|nice|positive|negative|encouraging|reassuring|promising|"
+                         r"\w+ier|\w+iest|\w+est)\b|\b(\w+er)\s+than\b", re.I)
+_NOT_CMP = {"interest", "test", "honest", "request", "suggest", "rest", "west",
+            "rather", "other", "either", "neither", "whether", "after", "later", "never", "number", "over", "under",
+            "order", "per", "ever", "together", "further", "other", "nest", "chest",
+            "forest", "contest", "earnest", "modest", "harvest", "manifest", "digest", "invest", "arrest",
+            "attest", "inquest", "retest", "pretest", "protest", "latest", "guest", "quest", "jest", "pest", "vest", "zest", "crest", "lest"}
+# Fixed neutral phrases the template uses that would otherwise look like comparatives.
+NEUTRAL_PHRASES = re.compile(r"\bmost\s+recent\b", re.I)
+NEGATION = re.compile(r"\b(?:not|no|never|neither|nor|none|without|hardly|barely|nothing|nobody|cannot)\b|n't\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not|no|within|unchanged|none)\b|n't\b", re.I)
 NUMBER = re.compile(r"(?<![A-Za-z0-9.])([-−+]?)(\d+(?:\.\d+)?)(?![\d])\s*(%|percent|ms\b|millisecond\w*|"
                     r"s\b|sec\w*|min\w*|h\b|hours?|hrs?)?", re.I)
@@ -127,7 +178,8 @@ def _check(summary: dict, text: str, feature: str):
     if isinstance(value, (dict, list)):
         return None, False, "feature must reference a single value"
     key = feature.split(".")[-1]
-    if VAGUE_NUMBER.search(text):
+    # "three and a half" is a number word; any other half/twice/double is a multiplier and is rejected
+    if VAGUE_NUMBER.search(NUMBER_WORD.sub(" ", text)):
         return None, False, "multipliers and fractions in words cannot be checked; write the measured value"
     nums = list(NUMBER.finditer(text))
     words = list(NUMBER_WORD.finditer(text))
@@ -158,8 +210,30 @@ def _check(summary: dict, text: str, feature: str):
             if abs(n - abs(v)) > (0.05 if w.group(2) else 0.5) + 1e-9:
                 return value, False, f"number word '{w.group(0)}' does not match {feature}={value}"
 
+    for m in UNKNOWN_CMP.finditer(NEUTRAL_PHRASES.sub(" ", text)):
+        w = (m.group(1) or m.group(0)).lower()
+        if w in KNOWN_CMP or w in _NOT_CMP:
+            continue
+        return value, False, f"comparative or evaluative word '{m.group(0)}' cannot be checked"
     up, down = bool(UP.search(text)), bool(DOWN.search(text))
     good, bad = bool(GOOD.search(text)), bool(BAD.search(text))
+    steady, size = bool(STEADY.search(text)), bool(SIZE_CMP.search(text))
+    if size and not isinstance(value, bool):
+        return value, False, "larger/smaller is only allowed for yes/no comparisons with day-to-day variation"
+    if (up or down or good or bad or steady) and NEGATION.search(text):
+        # "was not worse", "didn't slow down": negated direction words cannot be checked (fail closed)
+        return value, False, "negated direction word"
+    if steady:
+        if up or down or good or bad:
+            return value, False, "conflicting direction words"
+        if key in ("delta", "trend_delta") and isinstance(value, (int, float)) and not isinstance(value, bool):
+            ch = value
+        elif isinstance(parent, dict) and isinstance(parent.get("delta"), (int, float)):
+            ch = parent["delta"]
+        else:
+            return value, False, "no-change word without a change to check against"
+        if round(abs(ch), 1) != 0:
+            return value, False, "no-change word but the change is not zero"
     if up or down or good or bad:
         if (up and down) or (good and bad):
             return value, False, "conflicting direction words"

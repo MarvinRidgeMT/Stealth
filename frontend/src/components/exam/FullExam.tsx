@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Alert, Button, Card, Spinner } from "@/components/ui";
 import { ApiError, saveExam } from "@/lib/api";
+import { newClientId } from "@/lib/queueClaim";
 import { CameraError, openCamera, stopStream } from "@/lib/exam/camera";
 import { drawHand } from "@/lib/exam/drawing";
 import { createFrameClock, runFrameLoop } from "@/lib/exam/frameClock";
@@ -380,10 +381,18 @@ export function FullExam() {
     [results, steps],
   );
 
+  // One idempotency key per finished exam: a retried save after a lost response is not stored twice (N5).
+  const saveClientId = useMemo(() => (analyses.length || voiceResult ? newClientId() : ""), [analyses, voiceResult]);
   const save = useCallback(async () => {
-    const r = await saveExam({ kind: "full", recorded_at: new Date().toISOString(), analyses, ...(voiceResult ? { voice: voiceResult } : {}) });
+    const r = await saveExam({
+      kind: "full",
+      recorded_at: new Date().toISOString(),
+      analyses,
+      ...(voiceResult ? { voice: voiceResult } : {}),
+      ...(saveClientId ? { client_id: saveClientId } : {}),
+    });
     return r;
-  }, [analyses, voiceResult]);
+  }, [analyses, voiceResult, saveClientId]);
 
   const handName = (h: Hand) => t(h === "right" ? "exam.right" : "exam.left");
   const shownProblem = problem ? localizeProblem(problem, t) : null;

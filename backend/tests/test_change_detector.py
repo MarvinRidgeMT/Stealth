@@ -54,7 +54,8 @@ def test_index_series_higher_is_better(client, patient):
     assert "index_formula" in s
 
 
-def test_retest_sessions_give_icc_mdc_and_are_excluded_from_trend(client):
+def test_retest_sessions_give_icc_mdc_and_are_excluded_from_trend(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_KEY", "k-test")
     pid = client.post("/api/patients", json={"display_name": "Retest Person"}).json()["id"]
     try:
         _baseline(client, pid)
@@ -72,6 +73,9 @@ def test_retest_sessions_give_icc_mdc_and_are_excluded_from_trend(client):
         assert 0 < s["icc"]["rateHz"] <= 1
         assert s["mdc"]["rateHz"] > 0
         assert all(e["kind"] != "retest" for e in s["index_series"])
+        # the public validation page counts only the curated cohort (review N3)
+        assert client.put(f"/api/admin/patients/{pid}/validation-cohort", json={"validation_cohort": True},
+                          headers={"X-Admin-Key": "k-test"}).status_code == 200
         v = client.get("/api/validation").json()["test_retest"]
         assert v["features"]["rateHz"]["n_groups"] >= 6
     finally:

@@ -9,12 +9,13 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from . import models
 from .config import cors_origins
-from .db import Base, engine, get_db
-from .schemas import (DoseIn, DoseOut, PatientIn, PatientOut, SessionIn, SessionOut, to_utc_naive)
+from .db import Base, add_missing_columns, engine, get_db
+from .schemas import (CohortIn, DoseIn, DoseOut, PatientIn, PatientOut, SessionIn, SessionOut, to_utc_naive)
 from .seed import build_demo
 from .dose_response import dose_response as compute_dose_response
 from .fhir import build_bundle
@@ -27,6 +28,7 @@ from . import validation as validation_mod
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    add_missing_columns(engine)
     yield
 
 
@@ -143,12 +145,28 @@ def delete_patient(pid: str, db: DBSession = Depends(get_db)):
 
 
 @app.post("/api/patients/{pid}/sessions", response_model=SessionOut, status_code=201)
-def create_session(pid: str, body: SessionIn, db: DBSession = Depends(get_db)):
+def create_session(pid: str, body: SessionIn, response: Response, db: DBSession = Depends(get_db)):
     _writable_patient_or_404(db, pid)
+
+    def existing():
+        return db.query(models.Session).filter_by(patient_id=pid, client_id=body.client_id).one_or_none()
+
+    if body.client_id and (prev := existing()) is not None:
+        response.status_code = 200  # a retry of a save whose response was lost (review N5): no duplicate
+        return prev
     s = models.Session(patient_id=pid, kind=body.kind, recorded_at=to_utc_naive(body.recorded_at),
                        analyses=[a.model_dump(exclude_none=True) for a in body.analyses],
-                       voice=body.voice.model_dump() if body.voice else None)
-    db.add(s); db.commit(); db.refresh(s)
+                       voice=body.voice.model_dump() if body.voice else None, client_id=body.client_id)
+    db.add(s)
+    try:
+        db.commit()
+    except IntegrityError:  # two concurrent retries: the unique index keeps one, return it
+        db.rollback()
+        if body.client_id and (prev := existing()) is not None:
+            response.status_code = 200
+            return prev
+        raise
+    db.refresh(s)
     return s
 
 
@@ -250,11 +268,31 @@ def fhir(pid: str, db: DBSession = Depends(get_db)):
     return build_bundle(p, db.query(models.Session).filter_by(patient_id=pid).all())
 
 
+NO_VALIDATION_NOTE = "No validation recordings yet."
+
+
 @app.get("/api/validation")
 def validation(db: DBSession = Depends(get_db)):
-    retest = db.query(models.Session).filter_by(kind="retest").all()
-    return {"benchmark": validation_mod.benchmark(), "slowmo": validation_mod.slowmo(),
-            "test_retest": validation_mod.test_retest(retest)}
+    # Only the curated cohort counts (review N3): any client can post retest sessions to its own record, so the
+    # published test-retest numbers use patients flagged validation_cohort (admin endpoint or app.cohort CLI).
+    retest = (db.query(models.Session).join(models.Patient, models.Session.patient_id == models.Patient.id)
+              .filter(models.Session.kind == "retest", models.Patient.validation_cohort.is_(True)).all())
+    tr = validation_mod.test_retest(retest)
+    if not retest:
+        tr = {**tr, "note": NO_VALIDATION_NOTE}
+    return {"benchmark": validation_mod.benchmark(), "slowmo": validation_mod.slowmo(), "test_retest": tr}
+
+
+@app.put("/api/admin/patients/{pid}/validation-cohort")
+def set_validation_cohort(pid: str, body: CohortIn, x_admin_key: str | None = Header(default=None),
+                          db: DBSession = Depends(get_db)):
+    """Admin only (X-Admin-Key must equal ADMIN_KEY; hidden as 404 otherwise)."""
+    if not _admin_ok(x_admin_key):
+        raise HTTPException(status_code=404, detail="Not Found")
+    p = _patient_or_404(db, pid)
+    p.validation_cohort = body.validation_cohort
+    db.commit()
+    return {"id": p.id, "validation_cohort": p.validation_cohort}
 
 
 @app.post("/api/demo/seed", status_code=201)

@@ -1,5 +1,6 @@
 import type { Analysis, VoiceAnalysis } from "@motorprint/core";
 import { enqueueSession } from "./offlineQueue";
+import { newClientId, withClientId } from "./queueClaim";
 import { resolvePatient, type PatientDeps } from "./patientResolve";
 
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -147,11 +148,17 @@ async function postSession(body: unknown, patientId?: string | null): Promise<{ 
 }
 
 /** Uploads only the computed Analysis (features + downsampled series). Never video or audio. */
-export async function saveSession(analysis: Analysis, kind: "full" | "quick"): Promise<{ patientId: string; session: Session }> {
-  return postSession({ kind, recorded_at: new Date().toISOString(), analyses: [analysis] });
+// clientId: keep the same one when retrying the same take, so a save whose response was lost is not stored twice.
+export async function saveSession(
+  analysis: Analysis,
+  kind: "full" | "quick",
+  clientId?: string,
+): Promise<{ patientId: string; session: Session }> {
+  return postSession({ kind, recorded_at: new Date().toISOString(), analyses: [analysis], client_id: clientId || newClientId() });
 }
 
-export type SessionBody = { kind: SessionKind; recorded_at: string; analyses: Analysis[]; voice?: VoiceAnalysis };
+/** client_id: idempotency key (uuid). The server returns the stored session for a repeated client_id (review N5). */
+export type SessionBody = { kind: SessionKind; recorded_at: string; analyses: Analysis[]; voice?: VoiceAnalysis; client_id?: string };
 
 /**
  * Saves a full exam: the per-task Analysis objects (features + downsampled landmark-derived series) and the
@@ -162,6 +169,7 @@ export async function saveExam(
   body: SessionBody,
 ): Promise<{ status: "saved"; patientId: string; session: Session } | { status: "queued"; patientId: string | null }> {
   const patientId = getStoredPatientId();
+  body = withClientId(body); // the same key goes to the direct save and, if it fails, to the queued copy
   try {
     const r = await postSession(body);
     return { status: "saved", ...r };
@@ -176,10 +184,15 @@ export async function saveExam(
 }
 
 /** Posts one queued session. Returns "sent", "drop" (server rejected it for good) or "retry" (still offline). */
-export async function postQueuedSession(patientId: string | null, body: SessionBody): Promise<"sent" | "drop" | "retry"> {
+export async function postQueuedSession(
+  patientId: string | null,
+  body: SessionBody,
+  clientId?: string,
+): Promise<"sent" | "drop" | "retry"> {
   try {
     // A queued id may be stale by now; postSession replaces a 404/403 record and retries once.
-    await postSession(body, patientId);
+    // client_id = the queued item's clientId, so a resend after a lost response is not stored twice.
+    await postSession(withClientId(body, clientId), patientId);
     return "sent";
   } catch (err) {
     if (err instanceof ApiError && err.status !== undefined && err.status >= 400 && err.status < 500) return "drop";

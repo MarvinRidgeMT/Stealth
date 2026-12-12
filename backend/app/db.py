@@ -3,7 +3,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import database_url, ensure_sqlite_dir
@@ -60,3 +60,27 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def add_missing_columns(eng=None) -> list[str]:
+    """create_all() never alters existing tables. Adds the columns introduced after the first deploy
+    (patients.validation_cohort, sessions.client_id + its unique index) to an existing database. Idempotent."""
+    eng = eng or engine
+    insp = inspect(eng)
+    done = []
+    with eng.begin() as con:
+        if insp.has_table("patients"):
+            cols = {c["name"] for c in insp.get_columns("patients")}
+            if "validation_cohort" not in cols:
+                con.execute(text("ALTER TABLE patients ADD COLUMN validation_cohort BOOLEAN NOT NULL DEFAULT FALSE"))
+                done.append("patients.validation_cohort")
+        if insp.has_table("sessions"):
+            cols = {c["name"] for c in insp.get_columns("sessions")}
+            if "client_id" not in cols:
+                con.execute(text("ALTER TABLE sessions ADD COLUMN client_id VARCHAR(64)"))
+                done.append("sessions.client_id")
+            con.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_sessions_patient_client "
+                             "ON sessions (patient_id, client_id)"))
+    if done:
+        log.warning("Added columns to the existing database: %s", ", ".join(done))
+    return done

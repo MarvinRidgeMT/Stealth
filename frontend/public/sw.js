@@ -1,5 +1,7 @@
 /* MotorPrint service worker (hand-written, no build step).
- * - App pages: network first, cached copy when offline.
+ * - App pages (navigations): NETWORK-ONLY, never written to Cache Storage. Offline, a fixed page precached at install
+ *   (same path if it is one of SHELL_URLS, otherwise the "/" shell) is served. Patient ids act as access keys, so
+ *   no URL under /patients/ (dashboard, report) is ever stored on the device.
  * - Next.js static assets and the MediaPipe wasm + hand model: cache first after first load.
  * - API: only /api/validation (public, no personal data) is cached, network first.
  *   Patient data (/api/patients/*: sessions, summary, report, doses) is NETWORK-ONLY and never stored in Cache Storage,
@@ -7,7 +9,7 @@
  * POSTs are never cached here; the page queues them in IndexedDB and resends on reconnect.
  * Nothing cached here is video or audio: the camera and microphone never leave the page.
  */
-const VERSION = "mp-v2"; // bump: the activate step deletes the old mp-v1 caches, including mp-v1-data
+const VERSION = "mp-v3"; // bump: activate deletes older caches, incl. mp-v2-shell which held /patients/<id> navigations
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const DATA = `${VERSION}-data`;
@@ -44,6 +46,21 @@ async function cacheFirst(req, cacheName) {
   return res;
 }
 
+// Navigations: network-only. Never cache.put. Offline fallback = a precached id-free shell page.
+async function navigateNetworkOnly(req, url) {
+  try {
+    return await fetch(req);
+  } catch (err) {
+    const shell = await caches.open(SHELL);
+    const own = !isPrivatePath(url.pathname) && SHELL_URLS.includes(url.pathname) ? await shell.match(url.pathname) : null;
+    const hit = own || (await shell.match("/"));
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+const isPrivatePath = (pathname) => pathname.startsWith("/patients/") || pathname === "/patients";
+
 async function networkFirst(req, cacheName, fallbackUrl) {
   const cache = await caches.open(cacheName);
   try {
@@ -67,12 +84,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.origin === self.location.origin) {
+    // /patients/<id>/... (pages, RSC payloads, anything): never cached; navigations fall back to the "/" shell offline.
+    if (isPrivatePath(url.pathname)) {
+      if (req.mode === "navigate") event.respondWith(navigateNetworkOnly(req, url));
+      return;
+    }
+    // The /patients/[id] route's JS chunks hold no id, but they are not needed offline (those pages fall back to
+    // the "/" shell), so Cache Storage never holds any URL containing /patients/.
+    if (url.pathname.includes("/patients/")) return;
     if (url.pathname.startsWith("/_next/static/") || /\.(png|svg|woff2?|js|css)$/.test(url.pathname)) {
       event.respondWith(cacheFirst(req, ASSETS));
       return;
     }
     if (req.mode === "navigate") {
-      event.respondWith(networkFirst(req, SHELL, "/"));
+      event.respondWith(navigateNetworkOnly(req, url));
       return;
     }
     return;

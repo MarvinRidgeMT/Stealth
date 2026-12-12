@@ -140,6 +140,9 @@ class SessionIn(Strict):
     recorded_at: datetime
     analyses: list[Analysis] = Field(max_length=MAX_ANALYSES)
     voice: VoiceAnalysis | None = None
+    # Idempotency key from the client (a UUID; review N5). A repeat POST with the same client_id for the same
+    # patient returns the stored session (200) instead of creating a duplicate.
+    client_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class SessionOut(BaseModel):
@@ -150,7 +153,12 @@ class SessionOut(BaseModel):
     recorded_at: UtcDatetime
     analyses: list[dict]
     voice: dict | None
+    client_id: str | None = None
     created_at: UtcDatetime
+
+
+class CohortIn(Strict):
+    validation_cohort: bool
 
 
 class DoseIn(Strict):

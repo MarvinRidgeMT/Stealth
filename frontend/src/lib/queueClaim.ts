@@ -22,3 +22,12 @@ export function claim<T extends Claimable>(item: T, now: number, owner: string):
   if (item.inflightAt != null && item.inflightBy !== owner && now - item.inflightAt < CLAIM_TTL_MS) return null;
   return { ...item, inflightAt: now, inflightBy: owner };
 }
+
+/**
+ * Adds the server idempotency key `client_id` (review N5): the backend stores one session per patient and
+ * client_id, so resending after a lost response returns the stored session instead of a duplicate.
+ * Keeps a key that is already there; otherwise uses `clientId` (the queued item's id) or a new uuid.
+ */
+export function withClientId<T extends { client_id?: string }>(body: T, clientId?: string): T & { client_id: string } {
+  return { ...body, client_id: body.client_id ?? clientId ?? newClientId() };
+}

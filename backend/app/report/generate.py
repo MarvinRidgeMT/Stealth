@@ -97,7 +97,7 @@ def template_claims(ctx: dict) -> list[dict]:
             f"baseline.{h}.rateHz")
     matched = ctx.get("dose_matching", {}).get("method") == "on_window"
     if matched:
-        add("patient", "To be fair, only checks taken at a similar time after your medication are compared.",
+        add("patient", "To be fair, only checks from matching post-dose windows are compared.",
             "dose_matching.method")
     for i, c in enumerate(changes):
         if c["hand"] == h and c["feature"] == "rateHz":
@@ -107,8 +107,8 @@ def template_claims(ctx: dict) -> list[dict]:
                 add("patient", f"Your {hw}hand now taps {abs(c['delta']):.1f} times per second "
                                f"{'faster' if c['delta'] > 0 else 'slower'} than when you started.",
                     f"changes.{i}.delta")
-            add("patient", "This change is larger than normal day-to-day ups and downs, and it has lasted."
-                if c["exceeds_mdc"] else "This change is not larger than normal day-to-day ups and downs.",
+            add("patient", "This change is larger than the usual day-to-day ups and downs, and it has lasted."
+                if c["exceeds_mdc"] else "This change is not larger than the usual day-to-day ups and downs.",
                 f"changes.{i}.exceeds_mdc")
     for i, c in enumerate(changes):
         if c["exceeds_mdc"] and c["feature"] in PLAIN and c["delta"] != 0:
@@ -119,13 +119,13 @@ def template_claims(ctx: dict) -> list[dict]:
         add("patient", f"Near the end of a tapping test, your taps were {L['decrementRatio'] * 100:.0f}% "
                        f"as big as at the start.", f"latest.{h}.decrementRatio")
     if dr.get("time_to_on_h") is not None:
-        add("patient", f"After a dose, your movement usually picks up in about "
-                       f"{dr['time_to_on_h'] * 60:.0f} minutes.", "dose_response.time_to_on_h")
+        add("patient", f"Your movement usually picks up about "
+                       f"{dr['time_to_on_h'] * 60:.0f} minutes post-dose.", "dose_response.time_to_on_h")
     else:
-        add("patient", "There are not enough checks yet to show how your movement varies after a dose.",
+        add("patient", "There are not enough checks yet to show how your movement varies post-dose.",
             "dose_response.time_to_on_h")
     if dr.get("wearing_off_h") is not None:
-        add("patient", f"This effect usually fades about {dr['wearing_off_h']:.1f} hours after a dose.",
+        add("patient", f"This effect usually fades about {dr['wearing_off_h']:.1f} hours post-dose.",
             "dose_response.wearing_off_h")
 
     # ---- clinician
@@ -146,11 +146,9 @@ def template_claims(ctx: dict) -> list[dict]:
         add("clinician", f"MDC95 for tapping rate: {ctx['mdc']['rateHz']:.2f} Hz ({src}).", "mdc.rateHz")
     if matched:
         add("clinician", "Flags are dose-phase matched: baseline and follow-up checks are compared only "
-                         "within the same post-dose window (typical ON period).", "dose_matching.method")
-        add("clinician", f"Matched window starts {ctx['dose_matching']['window_h'][0]:.1f} h after the most recent "
-                         f"logged dose.", "dose_matching.window_h.0")
-        add("clinician", f"Matched window ends {ctx['dose_matching']['window_h'][1]:.1f} h after the most recent "
-                         f"logged dose.", "dose_matching.window_h.1")
+                         "within matching post-dose windows (ON period).", "dose_matching.method")
+        add("clinician", f"Matched window starts at {ctx['dose_matching']['window_h'][0]:.1f} h post-dose.", "dose_matching.window_h.0")
+        add("clinician", f"Matched window ends at {ctx['dose_matching']['window_h'][1]:.1f} h post-dose.", "dose_matching.window_h.1")
         add("clinician", f"Matched follow-up checks used for change flags: {ctx['dose_matching']['n_latest']}.",
             "dose_matching.n_latest")
     flagged = [(i, c) for i, c in enumerate(changes) if c["exceeds_mdc"]]
@@ -165,8 +163,7 @@ def template_claims(ctx: dict) -> list[dict]:
         add("clinician", "No feature change exceeds MDC95 with a sustained trend.", "any_sustained_change")
         ctx.setdefault("any_sustained_change", False)
     if ctx.get("latest_hours_since_dose") is not None:
-        add("clinician", f"Latest check was taken {ctx['latest_hours_since_dose']:.1f} h after the most recent "
-                         f"logged dose.", "latest_hours_since_dose")
+        add("clinician", f"Latest check was recorded {ctx['latest_hours_since_dose']:.1f} h post-dose.", "latest_hours_since_dose")
     if dr.get("time_to_on_h") is not None:
         add("clinician", f"Estimated time to ON (LOWESS fit crosses OFF level + index MDC95): "
                          f"{dr['time_to_on_h']:.1f} h post-dose.", "dose_response.time_to_on_h")

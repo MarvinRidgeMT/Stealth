@@ -74,7 +74,7 @@ def test_report_describes_dose_matching_and_verifies(client, patient):
     _cycle_patient(client, pid, with_doses=True)
     r = client.get(f"/api/patients/{pid}/report").json()
     assert r["verified_count"] == r["total_claims"]
-    assert "similar time after" in r["summary_patient"]
+    assert "matching post-dose windows" in r["summary_patient"]
     assert any(c["feature"].startswith("dose_matching") and c["audience"] == "clinician" for c in r["claims"])
 
 

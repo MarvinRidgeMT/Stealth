@@ -31,7 +31,9 @@ def test_rounding_tolerated_but_not_beyond():
 def test_unit_conversions():
     assert v("Average gap between taps was 0.41 seconds.", "latest.right.itiMeanMs")["verified"]
     assert v("Rhythm varied by 12.3% from tap to tap.", "latest.right.itiCV")["verified"]
-    assert v("Movement picked up about 45 minutes after a dose.", "dose_response.time_to_on_h")["verified"]
+    assert v("Movement picked up about 45 minutes post-dose.", "dose_response.time_to_on_h")["verified"]
+    # a bare "dose" with a timing word reads as dosing advice and is rejected (review N2, fail closed)
+    assert not v("Movement picked up about 45 minutes after a dose.", "dose_response.time_to_on_h")["verified"]
     assert not v("Rhythm varied by 12.3 from tap to tap.", "latest.right.itiCV")["verified"]
 
 
@@ -56,4 +58,4 @@ def test_unknown_path_and_null_value():
 
 
 def test_boolean_value_needs_no_number():
-    assert v("This change is larger than normal day-to-day variation.", "changes.0.exceeds_mdc")["verified"]
+    assert v("This change is larger than the usual day-to-day variation.", "changes.0.exceeds_mdc")["verified"]

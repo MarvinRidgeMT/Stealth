@@ -1,10 +1,11 @@
 "use client";
 import { analyze, TapStream, type Analysis, type Frame, type Recording } from "@motorprint/core";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Alert, Button, Spinner } from "@/components/ui";
 import { ApiError, saveSession } from "@/lib/api";
+import { newClientId } from "@/lib/queueClaim";
 import { CameraError, openCamera, stopStream } from "@/lib/exam/camera";
 import { drawHand, drawTrace, type TracePoint } from "@/lib/exam/drawing";
 import { createFrameClock, runFrameLoop } from "@/lib/exam/frameClock";
@@ -324,11 +325,13 @@ export function TapExam() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [recording]);
 
+  // One idempotency key per take: pressing save again after a lost response does not store the take twice (N5).
+  const saveClientId = useMemo(() => (analysis ? newClientId() : ""), [analysis]);
   const saveToRecord = useCallback(async () => {
     if (!analysis) return;
     setSave({ state: "saving" });
     try {
-      const { patientId } = await saveSession(analysis, durationS === 20 ? "quick" : "full");
+      const { patientId } = await saveSession(analysis, durationS === 20 ? "quick" : "full", saveClientId);
       setSave({ state: "saved", patientId });
     } catch (err) {
       setSave({
@@ -336,7 +339,7 @@ export function TapExam() {
         msg: err instanceof ApiError ? err.message : t("test.saveFail"),
       });
     }
-  }, [analysis, durationS, t]);
+  }, [analysis, durationS, saveClientId, t]);
 
   const cameraOn = phase !== "intro" && phase !== "starting" && !(phase === "error" && !streamRef.current);
   const recordingNow = phase === "recording";
