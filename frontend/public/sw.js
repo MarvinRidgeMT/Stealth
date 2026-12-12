@@ -92,6 +92,12 @@ self.addEventListener("fetch", (event) => {
     // The /patients/[id] route's JS chunks hold no id, but they are not needed offline (those pages fall back to
     // the "/" shell), so Cache Storage never holds any URL containing /patients/.
     if (url.pathname.includes("/patients/")) return;
+    // Same-origin API (proxied by Next to the backend): only the public validation summary is cached.
+    if (url.pathname === "/api/validation") {
+      event.respondWith(networkFirst(req, DATA));
+      return;
+    }
+    if (url.pathname.startsWith("/api/")) return;
     if (url.pathname.startsWith("/_next/static/") || /\.(png|svg|woff2?|js|css)$/.test(url.pathname)) {
       event.respondWith(cacheFirst(req, ASSETS));
       return;

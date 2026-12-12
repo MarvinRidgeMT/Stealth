@@ -1,5 +1,11 @@
 # Context log (newest first)
 
+## 2026-12-12 06:15 EST - frontend proxies /api to the backend (same origin)
+- **Why:** on Anish's Mac the app on :3000 could not call the backend on :8000 from the Claude desktop browser pane (ERR_BLOCKED_BY_CLIENT on the cross-origin call). Backend itself verified on his machine: health, seed, summary (only right-hand amplitude flagged), dose-response 0.5/3.8 h, report 25/25, PDF, validation.
+- **Change:** `next.config.ts` rewrites `/api/*` to `BACKEND_URL` (default http://localhost:8000); `API_BASE` defaults to same origin; SW caches only same-origin `/api/validation`, never other `/api/*`. `.env.example`, README, `deploy/vercel.md` + `CHECKLIST.md` now use `BACKEND_URL` (no CORS needed on Vercel).
+- **Verified:** build, lint, 31 frontend tests, all 3 static oracles; proxy smoke (backend :8091 + `next start` :3091): health, seed, report 25/25, PDF, Retry-After all through the frontend origin; `bash e2e/run.sh` E2E_SMOKE_OK.
+- **Anish:** `git pull`, in `frontend/` delete `.env.local` and `cp .env.example .env.local`, restart `npm run dev`. AI report path not yet confirmed on his machine (regenerate calls were interrupted).
+
 ## 2026-12-12 04:50 EST - build complete pending human steps; WAKE-UP CHECKLIST
 - **State:** all planned Tier 1-3 features built, independently reviewed (19 findings), fixed, re-reviewed (5 new issues), fixed again. Lead re-ran every gate: 45 of 46 met. The 1 unmet is the webcam go/no-go, which needs Anish.
 - **Measured now:** 265 tests (motor-core 70, backend 164, frontend 31); TS/Python tap parity exact on 7 fixtures; e2e smoke `bash e2e/run.sh` passes (~1 min); synthetic benchmark exact at 30/60 fps, 15 fps undercounts fast tapping (app requires >= 20 fps); demo seed: ON 0.5 h, wearing-off 3.8 h, only right-hand tap size flagged (the seeded true change), 25/25 report claims verified, true change recovered in 49/50 seeds with 0 false flags.

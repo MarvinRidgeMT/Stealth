@@ -19,7 +19,7 @@ uvicorn app.main:app --port 8000
 # 2. frontend (terminal 2)
 cd packages/motor-core && npm install && cd ../..
 cd frontend && npm install
-cp .env.example .env.local        # NEXT_PUBLIC_API_URL=http://localhost:8000
+cp .env.example .env.local        # BACKEND_URL=http://localhost:8000 (the app proxies /api/* to it)
 npm run dev                       # open http://localhost:3000/test
 ```
 

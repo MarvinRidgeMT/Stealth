@@ -19,7 +19,7 @@ Next via `transpilePackages`). So the Vercel build must see the whole repo, not 
 
 | Name | Value | Environments |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | backend base URL, no trailing slash, `https://` (e.g. `https://motorprint-api.onrender.com`) | Production and Preview |
+| `BACKEND_URL` | backend base URL, no trailing slash, `https://` (e.g. `https://motorprint-api.onrender.com`). Next forwards `/api/*` there, so the browser only talks to the Vercel origin (no CORS). | Production and Preview |
 
 `NEXT_PUBLIC_*` values are inlined at build time: after changing it, **redeploy** (Deployments -> ... -> Redeploy).
 An `http://` API URL from an `https://` page is blocked by the browser (mixed content), so the backend must be HTTPS
@@ -47,6 +47,6 @@ Prefer the first setup; Next.js detection works best with Root Directory `fronte
 ```bash
 cd frontend
 vercel link            # choose/create the project; then set Root Directory = frontend in the dashboard
-vercel env add NEXT_PUBLIC_API_URL production
+vercel env add BACKEND_URL production
 vercel --prod
 ```
