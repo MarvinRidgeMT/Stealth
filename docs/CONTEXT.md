@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 13:20 EST - scheduled check (branch `scheduled-checks`)
+- **Tests (main @c1bd1de):** motor-core `npx vitest run` 70/70 pass; backend `pytest -q` 170/170 pass; frontend `npm ci && npm run build` succeeds (9 routes).
+- **Progress:** Go/no-go PASSED (~06:30); Tier 1-3 built, reviewed, AI report live-verified: on track. **At risk (3 h 10 min to the 4:30 submit):** no deploy URL recorded yet (planned after freeze, now 3 PM); validation recordings still open (3 "TO FILL" rows in `docs/submission/devpost.md`); demo video and Devpost not done. No CONTEXT update since 10:45.
+- **Next action:** deploy now per `deploy/CHECKLIST.md` (Render + Vercel, set ANTHROPIC_API_KEY on host) and run `bash e2e/run.sh` against it; then record the video on the deployed URL. If validation recordings won't fit, replace TO FILL rows with the synthetic benchmark numbers, labeled as synthetic.
+- **Research (d, pitch stats):** ~50% of levodopa users get motor fluctuations within 3-5 years (>80% by 10 y); patient diaries agree poorly with observers (kappa 0.36); only 9% of U.S. Medicare PD patients see a movement disorders specialist, ~40% no neurologist; 1.1 M Americans, ~90k new/yr. See `docs/research/pitch-statistics.md`.
+- **Note:** restored the 07:30 scheduled-check entry dropped when merging main into this branch.
+
 ## 2026-12-12 10:45 EST - dashboard index chart matches the change detector
 - **Problem (from Anish's screenshot):** the top "Overall movement" chart drew 16 red "outside range" diamonds, mostly quick checks taken when the medication had worn off, while "What changed" says only 1 real change. Contradicted the core story.
 - **Fix:** backend `index_series` items now carry `hours_since_dose` and `in_window` (+1 test, 170 backend). Chart: only comparable (in-window) checks can be red; the 15 off-window checks are hollow circles labeled "Taken outside 1-3 h after a dose: medication timing, never flagged"; legend/screen-reader text in EN/ES/HI. Demo now shows 1 red diamond + 15 hollow.
@@ -16,6 +23,12 @@
 - **Lead merge (this commit):** took that live-verified call + salvage; dropped the lead's untested forced-tool-use variant from 06:40 (could conflict with thinking); kept the lead's tolerant parsing (code fences/prose) and failure logging; `experimental.proxyTimeout: 150_000` in `frontend/next.config.ts`. Tests: `backend/tests/test_llm_salvage.py` (+1 fenced-reply case); backend 169 passed; all backend oracles + parity pass.
 - **Local run:** backend can load the key from `backend/.env` (gitignored): `.venv/bin/uvicorn app.main:app --port 8000 --env-file .env`.
 - **Next (by 4:30 PM):** deploy after noon freeze (set ANTHROPIC_API_KEY on the host), slow-mo + test-retest recordings, demo video, Devpost.
+
+## 2026-12-12 07:30 EST - scheduled check (branch `scheduled-checks`)
+- **Tests (main @a35c81a):** motor-core `npx vitest run` 70/70 pass; backend `pytest -q` 166/166 pass; frontend `npm ci && npm run build` succeeds (9 routes).
+- **Progress:** Tier 1-3 built and reviewed (ahead). Live on Anish's Mac as of 06:40; first real webcam take counted 11 taps. **Behind:** go/no-go not closed (needs Anish's own tap count vs app, 3 takes, +/-1); AI report fix not yet confirmed on his machine. **At risk:** deploy (noon, needs accounts), validation recordings, demo video; feature freeze 12 PM, submit 4:30 PM.
+- **Next action:** Anish finishes the go/no-go (3 x 10 s at /test, count himself), then starts deploy per `deploy/CHECKLIST.md`.
+- **Research:** no new camera-based PD/HD motor-monitoring launch found for Dec 2026. Cleared rivals are phone-sensor (Neu Health tremor 510(k)) or wearables (Empatica/PKG CE MDR, NeuroRPM); video tools (VisionMD, arXiv tapping work) are research-only; HD work is research-only. Pitch: no install, no hardware, dose-timed, video stays on device; don't claim "first". See `docs/research/competitors-camera-motor-monitoring.md`.
 
 ## 2026-12-12 06:15 EST - frontend proxies /api to the backend (same origin)
 - **Why:** on Anish's Mac the app on :3000 could not call the backend on :8000 from the Claude desktop browser pane (ERR_BLOCKED_BY_CLIENT on the cross-origin call). Backend itself verified on his machine: health, seed, summary (only right-hand amplitude flagged), dose-response 0.5/3.8 h, report 25/25, PDF, validation.
