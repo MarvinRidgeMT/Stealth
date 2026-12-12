@@ -1,5 +1,11 @@
 # Context log (newest first)
 
+## 2026-12-12 03:05 EST - review in, fix wave running; numbers corrected
+- **Correction:** seed recovery is **49/50** seeds (seed 17 misses), 0 false flags — not 50/50 as written at 02:35. Current seed: ON 0.5 h, wearing-off 3.8 h, 25/25 claims verified. Re-measure anytime: `python scripts/validation/measure_numbers.py`.
+- **Committed:** deploy configs (`render.yaml`, `deploy/` Fly + Vercel + CHECKLIST), validation scripts (`scripts/validation/`: slow-mo compare, retest upload + summary, measure_numbers), Devpost draft + 3-min demo script (`docs/submission/`), independent review (`docs/reviews/2026-12-12-review.md`: 2 blocker, 4 high, 8 medium, 5 low).
+- **Fix wave running:** frontend (R1 /exam Start before camera ready = blocker; stale patient id; full ES/HI translation incl. disclaimer; offline queue de-dup; handedness; screen-reader/focus/chart a11y; SW must not cache patient data) and backend (random unguessable patient ids, no public list, no writes to synthetic patient, demo seed reuse, quality-failed takes excluded, NaN/size limits, verifier hardening, LLM only on explicit regenerate). Lead regression oracles confirmed failing before the fix.
+- **3 AM go/no-go:** not run (needs Anish's webcam). Building continues on MotorPrint.
+
 ## 2026-12-12 02:35 EST - all Tier 1-3 features in; integration green; review + deploy prep running
 - **Committed + verified by lead:** frontend Tier 2+3 (/exam 5 hand tasks + on-device pa-ta-ka voice, EN/ES/HI speech, dose log with +1/+2/+3 h reminders, dashboard with flags + dose-matching note + dose-response chart, HD panel, /patients/[id]/report with "N of N claims verified" + PDF/FHIR, PWA + offline save queue); backend dose-phase-matched change detection (ON window 1-3 h; seeded truth: only right-hand amplitude declines; recovered 50/50 seeds, 0 false flags).
 - **Integration gates:** TS/Python parity PASS; motor-core + backend + frontend build all green together PASS. Open: webcam go/no-go (Anish).
