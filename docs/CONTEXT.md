@@ -1,5 +1,12 @@
 # Context log (newest first)
 
+## 2026-12-12 03:55 EST - review fixes landed; integration green; re-review + e2e smoke running
+- **Committed + verified (lead re-ran gates):** backend fixes (113 tests: random 32-hex patient ids, no public list, synthetic patient read-only, seed reuse, quality-failed takes excluded, NaN/1 MB/field caps, hardened verifier, LLM only via POST .../report/regenerate with 429 + Retry-After exposed) and frontend fixes (30 unit tests; /exam Start waits for camera — lead re-ran the fake-camera browser test; stale/synthetic id recovery; full ES/HI incl. disclaimer; offline de-dup; handedness from the selected hand; axe 0 violations on main pages; SW caches no patient data).
+- **Integration:** TS/Python parity PASS; all suites + build PASS. Devpost test counts updated (213 tests).
+- **Heads-up:** old local SQLite DBs with integer ids are renamed `*.legacy-<epoch>` on backend start; re-seed the demo.
+- **Running:** independent re-review of all 19 findings + reusable e2e smoke test (`e2e/run.sh`) for pre-deploy checks.
+- **Still needs Anish:** webcam go/no-go (and one real take per hand to confirm left/right labels), deploy accounts, slow-mo + test-retest recordings, video.
+
 ## 2026-12-12 03:05 EST - review in, fix wave running; numbers corrected
 - **Correction:** seed recovery is **49/50** seeds (seed 17 misses), 0 false flags — not 50/50 as written at 02:35. Current seed: ON 0.5 h, wearing-off 3.8 h, 25/25 claims verified. Re-measure anytime: `python scripts/validation/measure_numbers.py`.
 - **Committed:** deploy configs (`render.yaml`, `deploy/` Fly + Vercel + CHECKLIST), validation scripts (`scripts/validation/`: slow-mo compare, retest upload + summary, measure_numbers), Devpost draft + 3-min demo script (`docs/submission/`), independent review (`docs/reviews/2026-12-12-review.md`: 2 blocker, 4 high, 8 medium, 5 low).
