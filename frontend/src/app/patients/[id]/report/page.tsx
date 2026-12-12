@@ -6,14 +6,16 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { Disclaimer } from "@/components/Disclaimer";
 import { SyntheticBadge } from "@/components/SyntheticBadge";
 import { Alert, Button, ButtonLink, Card, Spinner } from "@/components/ui";
-import { ApiError, fhirUrl, getPatient, getReport, reportPdfUrl, type Claim, type Patient, type Report } from "@/lib/api";
-import { FEATURE } from "@/lib/chartTheme";
+import { ApiError, fhirUrl, getPatient, getReport, regenerateReport, reportPdfUrl, type Claim, type Patient, type Report } from "@/lib/api";
+import { featureLabel } from "@/lib/chartTheme";
+import { useI18n } from "@/lib/i18n";
+import type { Key } from "@/lib/i18n-strings";
 
 type Load = { state: "loading" } | { state: "error"; msg: string } | { state: "ready"; report: Report; patient: Patient | null };
 type Tab = "patient" | "clinician";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "patient", label: "For the patient" },
-  { id: "clinician", label: "For the clinician" },
+const TABS: { id: Tab; label: Key }[] = [
+  { id: "patient", label: "report.tabPatient" },
+  { id: "clinician", label: "report.tabClinician" },
 ];
 
 const PART: Record<string, string> = {
@@ -32,16 +34,25 @@ const PART: Record<string, string> = {
 };
 
 /** "latest.right.rateHz" -> "latest check, right hand, tapping speed". The raw path is shown beside it. */
-function featureName(path: string) {
+function featureName(path: string, t: (k: Key) => string, lang: string) {
   return path
     .split(".")
     .filter((p) => !/^\d+$/.test(p) && p !== "changes")
-    .map((p) => FEATURE[p]?.name.toLowerCase() ?? PART[p] ?? p.replace(/_/g, " "))
+    .map((p) => {
+      const f = featureLabel(p, t);
+      if (f !== p) return f.toLowerCase();
+      // Path parts other than feature names are only named in English; in other languages show the raw part.
+      return (lang === "en" ? PART[p] : undefined) ?? p.replace(/_/g, " ");
+    })
     .join(", ");
 }
 
+type Regen = { state: "idle" | "busy" | "done" } | { state: "error"; msg: string };
+
 export default function ReportPage() {
+  const { t, lang } = useI18n();
   const { id } = useParams<{ id: string }>();
+  const [regen, setRegen] = useState<Regen>({ state: "idle" });
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [tab, setTab] = useState<Tab>("patient");
   const [fhirState, setFhirState] = useState<"idle" | "busy" | "error">("idle");
@@ -53,12 +64,35 @@ export default function ReportPage() {
       const [report, patient] = await Promise.all([getReport(id), getPatient(id).catch(() => null)]);
       setLoad({ state: "ready", report, patient });
     } catch (err) {
-      setLoad({ state: "error", msg: err instanceof ApiError ? err.message : "The report couldn't be made." });
+      setLoad({ state: "error", msg: err instanceof ApiError ? err.message : "" });
     }
   }, [id]);
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
+
+  /** POST /report/regenerate: the only route that calls the AI. GET /report always uses the cached or template text. */
+  const regenerate = useCallback(async () => {
+    setRegen({ state: "busy" });
+    try {
+      const report = await regenerateReport(id);
+      setLoad((l) => (l.state === "ready" ? { ...l, report } : l));
+      // Without an AI key the server answers with the template report: say so rather than "rewritten".
+      if (!report.generated_by || report.generated_by === "template") setRegen({ state: "error", msg: t("report.regenOff") });
+      else setRegen({ state: "done" });
+    } catch (err) {
+      const e = err instanceof ApiError ? err : null;
+      const msg =
+        e?.status === 429
+          ? e.retryAfter
+            ? t("report.regenWait", { n: Math.ceil(e.retryAfter) })
+            : t("report.regenBusyServer")
+          : e?.status === 404 || e?.status === 501 || e?.status === 503
+            ? t("report.regenOff")
+            : t("report.regenFail");
+      setRegen({ state: "error", msg });
+    }
+  }, [id, t]);
 
   const downloadFhir = useCallback(async () => {
     setFhirState("busy");
@@ -102,19 +136,20 @@ export default function ReportPage() {
         {synthetic ? <SyntheticBadge /> : null}
         <p>
           <Link href={`/patients/${encodeURIComponent(id)}`} className="font-semibold text-teal underline underline-offset-4 hover:text-teal-deep">
-            Back to the record
+            {t("report.back")}
           </Link>
         </p>
-        <h1 className="text-3xl font-extrabold sm:text-4xl">Report{name ? `: ${name}` : ""}</h1>
-        <p className="max-w-2xl text-lg text-slate">
-          A short summary to bring to your next appointment. Every number in it is checked against the saved measurements before it is shown.
-        </p>
+        <h1 className="text-3xl font-extrabold sm:text-4xl">
+          {t("report.title")}
+          {name ? `: ${name}` : ""}
+        </h1>
+        <p className="max-w-2xl text-lg text-slate">{t("report.lead")}</p>
       </div>
 
-      {load.state === "loading" ? <Spinner label="Writing and checking the report…" /> : null}
+      {load.state === "loading" ? <Spinner label={t("report.loading")} /> : null}
       {load.state === "error" ? (
-        <Alert title="The report didn't load." action={<Button onClick={fetchAll}>Try again</Button>}>
-          {load.msg}
+        <Alert title={t("report.loadFail")} action={<Button onClick={fetchAll}>{t("common.tryAgain")}</Button>}>
+          {load.msg || t("report.loadFailHelp")}
         </Alert>
       ) : null}
 
@@ -123,29 +158,36 @@ export default function ReportPage() {
           <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
             <div className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 ${allVerified ? "border-teal bg-mist" : "border-alert bg-alert-soft"}`}>
               <p className="text-xl font-bold" aria-live="polite">
-                {report.verified_count} of {report.total_claims} claims verified against the measurements
+                {t("report.verified", { v: report.verified_count, n: report.total_claims })}
               </p>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-[0.95rem] text-slate">
                 <span className="inline-flex items-center rounded-full border border-ink px-3 py-0.5 font-semibold text-ink">
-                  {aiWritten ? `Written by AI (${report.generated_by}), then checked` : "Written from a fixed template"}
+                  {aiWritten ? t("report.byAi", { model: String(report.generated_by) }) : t("report.byTemplate")}
                 </span>
-                {!allVerified ? <span className="font-semibold text-alert">Claims that failed the check are marked below.</span> : null}
+                {!allVerified ? <span className="font-semibold text-alert">{t("report.failedMarked")}</span> : null}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <ButtonLink href={reportPdfUrl(id)} target="_blank" rel="noopener" prefetch={false}>
-                Download report.pdf
+                {t("report.pdf")}
               </ButtonLink>
               <Button variant="secondary" onClick={downloadFhir} disabled={fhirState === "busy"}>
-                {fhirState === "busy" ? "Preparing…" : "Download FHIR JSON"}
+                {fhirState === "busy" ? t("report.preparing") : t("report.fhir")}
+              </Button>
+              <Button variant="ghost" onClick={regenerate} disabled={regen.state === "busy"}>
+                {regen.state === "busy" ? t("report.regenBusy") : t("report.regen")}
               </Button>
             </div>
           </div>
-          {fhirState === "error" ? <Alert title="The FHIR file didn't download.">Check that the server is running, then try again.</Alert> : null}
+          <div aria-live="polite">
+            {regen.state === "done" ? <p className="rounded-[var(--radius-control)] bg-mist px-4 py-3">{t("report.regenDone")}</p> : null}
+            {regen.state === "error" ? <p className="rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3">{regen.msg}</p> : null}
+          </div>
+          {fhirState === "error" ? <Alert title={t("report.fhirFail")}>{t("report.fhirFailHelp")}</Alert> : null}
 
           <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
             <Card className="flex flex-col gap-4">
-              <div role="tablist" aria-label="Who the summary is for" className="flex flex-wrap gap-2 border-b border-line pb-3">
+              <div role="tablist" aria-label={t("report.tabsLabel")} className="flex flex-wrap gap-2 border-b border-line pb-3">
                 {TABS.map((x) => (
                   <button
                     key={x.id}
@@ -162,14 +204,20 @@ export default function ReportPage() {
                     onKeyDown={onTabKey}
                     className={`inline-flex min-h-11 items-center rounded-lg px-4 font-semibold ${tab === x.id ? "bg-ink text-white" : "text-slate hover:bg-mist hover:text-ink"}`}
                   >
-                    {x.label}
+                    {t(x.label)}
                   </button>
                 ))}
               </div>
               {TABS.map((x) => (
                 <div key={x.id} role="tabpanel" id={`panel-${x.id}`} aria-labelledby={`tab-${x.id}`} hidden={tab !== x.id} tabIndex={0} className="flex flex-col gap-3">
-                  {synthetic && !(x.id === "patient" ? report.summary_patient : report.summary_clinician).startsWith(report.synthetic_label || SYNTHETIC_LABEL) ? <p className="text-sm font-semibold text-ink">{report.synthetic_label || SYNTHETIC_LABEL}</p> : null}
-                  <p className={`max-w-[70ch] ${x.id === "clinician" ? "text-[0.95rem]" : "text-lg"}`}>
+                  {synthetic && !(x.id === "patient" ? report.summary_patient : report.summary_clinician).startsWith(report.synthetic_label || SYNTHETIC_LABEL) ? (
+                    <p lang="en" className="text-sm font-semibold text-ink">
+                      {report.synthetic_label || SYNTHETIC_LABEL}
+                    </p>
+                  ) : null}
+                  {lang !== "en" ? <p className="text-sm text-slate">{t("report.inEnglish")}</p> : null}
+                  {/* Written and verified by the server in English. */}
+                  <p lang="en" className={`max-w-[70ch] ${x.id === "clinician" ? "text-[0.95rem]" : "text-lg"}`}>
                     {x.id === "patient" ? report.summary_patient : report.summary_clinician}
                   </p>
                 </div>
@@ -178,9 +226,9 @@ export default function ReportPage() {
 
             <Card labelledBy="claims-title" className="flex flex-col gap-3">
               <h2 id="claims-title" className="text-xl font-bold">
-                Each claim, checked
+                {t("report.claimsTitle")}
               </h2>
-              <p className="text-[0.95rem] text-slate">Numbers in the {tab === "patient" ? "patient" : "clinician"} summary, and the measurement each one was checked against.</p>
+              <p className="text-[0.95rem] text-slate">{tab === "patient" ? t("report.claimsLeadPatient") : t("report.claimsLeadClinician")}</p>
               <ul className="flex flex-col divide-y divide-line">
                 {claims.map((c, i) => (
                   <li key={i} className="flex gap-3 py-3">
@@ -195,23 +243,27 @@ export default function ReportPage() {
                     </span>
                     <div className="flex flex-col gap-1">
                       <p>
-                        <span className="sr-only">{c.verified ? "Verified: " : "Not verified: "}</span>
-                        {c.text}
+                        <span className="sr-only">{c.verified ? t("report.verifiedSr") : t("report.notVerifiedSr")}</span>
+                        <span lang="en">{c.text}</span>
                       </p>
                       <p className="text-sm text-slate">
-                        Checked against: {featureName(c.feature)} <code className="font-mono text-xs">({c.feature})</code>
+                        {t("report.checkedAgainst")} {featureName(c.feature, t, lang)} <code className="font-mono text-xs">({c.feature})</code>
                         {c.value != null && c.value !== "" ? (
                           <>
                             {" "}
-                            = <span className="font-mono text-ink">{typeof c.value === "number" ? Number(c.value.toFixed(4)) : typeof c.value === "boolean" ? (c.value ? "yes" : "no") : String(c.value)}</span>
+                            = <span className="font-mono text-ink">{typeof c.value === "number" ? Number(c.value.toFixed(4)) : typeof c.value === "boolean" ? (c.value ? t("report.yes") : t("report.no")) : String(c.value)}</span>
                           </>
                         ) : null}
-                        {!c.verified && c.reason ? <span className="block font-semibold text-alert">{c.reason}</span> : null}
+                        {!c.verified && c.reason ? (
+                          <span lang="en" className="block font-semibold text-alert">
+                            {c.reason}
+                          </span>
+                        ) : null}
                       </p>
                     </div>
                   </li>
                 ))}
-                {claims.length === 0 ? <li className="py-3 text-slate">This summary has no numeric claims.</li> : null}
+                {claims.length === 0 ? <li className="py-3 text-slate">{t("report.noClaims")}</li> : null}
               </ul>
             </Card>
           </div>

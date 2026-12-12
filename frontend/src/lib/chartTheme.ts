@@ -1,3 +1,5 @@
+import type { Key } from "./i18n-strings";
+
 /**
  * Chart colours. Same values as the @theme tokens in app/globals.css; Recharts writes them into SVG attributes,
  * where CSS custom properties are not reliable, so they live here as named constants.
@@ -23,6 +25,11 @@ export const FEATURE: Record<string, { name: string; kind: "num" | "pct"; digits
   itiCV: { name: "Rhythm variation", kind: "pct" },
   extraneousMotion: { name: "Extra hand movement", kind: "num", digits: 3 },
 };
+
+/** Translated plain-language name of a summary feature (falls back to the raw key). */
+export function featureLabel(feature: string, t: (k: Key) => string): string {
+  return FEATURE[feature] ? t(`feature.${feature}` as Key) : feature;
+}
 
 export function featureValue(feature: string, v: number | undefined | null, signed = false): string {
   if (v == null || !Number.isFinite(v)) return "–";

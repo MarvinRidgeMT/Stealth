@@ -7,18 +7,32 @@ import { Alert, Button, Spinner } from "@/components/ui";
 import { ApiError, saveSession } from "@/lib/api";
 import { CameraError, openCamera, stopStream } from "@/lib/exam/camera";
 import { drawHand, drawTrace, type TracePoint } from "@/lib/exam/drawing";
+import { createFrameClock, runFrameLoop } from "@/lib/exam/frameClock";
+import { handLabel as frameHandLabel, handMismatch } from "@/lib/exam/handedness";
 import { createHandTracker, type Tracker } from "@/lib/exam/handTracker";
 import { handScalePx, judge, pinchDistance, type LiveQuality } from "@/lib/exam/quality";
 import { canSpeak, speak, stopSpeaking } from "@/lib/exam/speech";
+import { SPEECH_LANG, useI18n } from "@/lib/i18n";
+import { localizeProblem } from "@/lib/i18n-errors";
 import { ResultCard } from "./ResultCard";
 
 type Phase = "intro" | "starting" | "error" | "preview" | "countdown" | "recording" | "analyzing" | "result";
 type Hand = "left" | "right";
 
-const INSTRUCTION = "Tap your index finger and thumb together, as fast and as wide as you can.";
 const TRACE_WINDOW_MS = 6000;
 
+type T = ReturnType<typeof useI18n>["t"];
+
 export function TapExam() {
+  const { t, lang } = useI18n();
+  const speechLang = SPEECH_LANG[lang];
+  const tRef = useRef(t);
+  const langRef = useRef(speechLang);
+  useEffect(() => {
+    tRef.current = t;
+    langRef.current = speechLang;
+  }, [t, speechLang]);
+  const [wrongHand, setWrongHand] = useState(false);
   const [phase, setPhase] = useState<Phase>("intro");
   const [error, setError] = useState<{ title: string; help: string } | null>(null);
   const [hand, setHand] = useState<Hand>("right");
@@ -40,14 +54,17 @@ export function TapExam() {
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const traceRef = useRef<HTMLCanvasElement>(null);
   const resultHeadingRef = useRef<HTMLDivElement>(null);
+  const startBtnRef = useRef<HTMLButtonElement>(null);
+  const stopBtnRef = useRef<HTMLButtonElement>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const trackerRef = useRef<Tracker | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const loopStopRef = useRef<(() => void) | null>(null);
+  const clockRef = useRef(createFrameClock());
+  const labelsRef = useRef<string[]>([]);
   const phaseRef = useRef<Phase>("intro");
   const handRef = useRef<Hand>("right");
   const durationRef = useRef(10000);
-  const lastVideoTimeRef = useRef(-1);
   const lastTsRef = useRef(0);
   const fpsRef = useRef(0);
   const seenRef = useRef<{ t: number; seen: boolean }[]>([]);
@@ -91,8 +108,9 @@ export function TapExam() {
     const durationMs = Math.round(frames.length ? frames[frames.length - 1].t : durationRef.current);
     const fps = durationMs > 0 ? Math.round((frames.length / (durationMs / 1000)) * 10) / 10 : 0;
     const rec: Recording = { version: 1, task: "tap", hand: handRef.current, fps, durationMs, frames };
+    setWrongHand(handMismatch(labelsRef.current, handRef.current));
     go("analyzing");
-    void speak("Stop. Well done.", voiceRef.current, 2500);
+    void speak(tRef.current("test.stopWell"), voiceRef.current, 2500, langRef.current);
     // Let the "Measuring" state paint before running the analysis.
     window.setTimeout(() => {
       try {
@@ -103,23 +121,22 @@ export function TapExam() {
       } catch (err) {
         console.error(err);
         setRecording(rec);
-        setError({ title: "The recording couldn't be measured.", help: "Try the test again with your whole hand in view." });
+        setError({ title: tRef.current("test.cantMeasure.t"), help: tRef.current("test.cantMeasure.h") });
         go("error");
       }
     }, 60);
   }, [go]);
 
-  /** Per-video-frame work: detect, draw, quality, and (while recording) collect frames + live taps. */
-  const tick = useCallback(() => {
-    rafRef.current = requestAnimationFrame(tick);
+  /**
+   * Per-video-frame work: detect, draw, quality, and (while recording) collect frames + live taps.
+   * captureMs is the frame's capture time from requestVideoFrameCallback when the browser has it.
+   */
+  const tick = useCallback((captureMs: number) => {
     const video = videoRef.current;
     const tracker = trackerRef.current;
     if (!video || !tracker || video.readyState < 2) return;
-    if (video.currentTime === lastVideoTimeRef.current) return;
-    lastVideoTimeRef.current = video.currentTime;
-
-    let now = performance.now();
-    if (now <= lastTsRef.current) now = lastTsRef.current + 0.01;
+    const now = clockRef.current.map(captureMs);
+    if (now == null) return;
     const dt = lastTsRef.current ? now - lastTsRef.current : 0;
     lastTsRef.current = now;
     if (dt > 0 && dt < 1000) {
@@ -162,13 +179,15 @@ export function TapExam() {
     let distance: number | null = null;
     let traceT = now;
     if (p === "recording") {
+      if (recStartRef.current < 0) recStartRef.current = now;
       const t = now - recStartRef.current;
       traceT = t;
+      // Handedness from the selected hand (selectedHand): MediaPipe's label assumes a mirrored image and these
+      // frames are unmirrored. The raw label is kept only to warn when it disagrees.
+      if (cat) labelsRef.current.push(cat.categoryName);
       const frame: Frame = {
         t: Math.round(t * 10) / 10,
-        ...(lm && cat
-          ? { hand: { landmarks: lm, handedness: cat.categoryName === "Left" ? "Left" : "Right", score: cat.score } }
-          : {}),
+        ...(lm && cat ? { hand: { landmarks: lm, handedness: frameHandLabel(handRef.current), score: cat.score } } : {}),
       };
       framesRef.current.push(frame);
       const out = tapStreamRef.current?.push(frame) ?? { tapCount: 0, distance: null };
@@ -197,8 +216,8 @@ export function TapExam() {
   }, [finishRecording]);
 
   const stopAll = useCallback(() => {
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
+    loopStopRef.current?.();
+    loopStopRef.current = null;
     clearTimers();
     stopSpeaking();
     stopStream(streamRef.current);
@@ -224,8 +243,10 @@ export function TapExam() {
       if (!video) throw new Error("video element missing");
       video.srcObject = stream;
       await video.play();
-      go("preview");
-      if (rafRef.current == null) rafRef.current = requestAnimationFrame(tick);
+      clockRef.current.reset();
+      loopStopRef.current?.();
+      loopStopRef.current = runFrameLoop(video, tick);
+      if (phaseRef.current === "starting") go("preview");
     } catch (err) {
       console.error(err);
       stopStream(streamRef.current);
@@ -247,9 +268,10 @@ export function TapExam() {
     tapTimesRef.current = [];
     lastCountRef.current = 0;
     lastSecondRef.current = -1;
+    labelsRef.current = [];
     setTapCount(0);
     setSecondsLeft(durationRef.current / 1000);
-    recStartRef.current = performance.now();
+    recStartRef.current = -1;
     go("recording");
   }, [go]);
 
@@ -259,21 +281,21 @@ export function TapExam() {
     setSave({ state: "idle" });
     setCountdown(3);
     go("countdown");
-    await speak(`${INSTRUCTION} Starting in three.`, voice, 7000);
+    await speak(`${t("task.tap.say")} ${t("exam.startingIn")}`, voice, 7000, speechLang);
     if (phaseRef.current !== "countdown") return;
     const step = (n: number) => {
       if (phaseRef.current !== "countdown") return;
       if (n === 0) {
-        void speak("Go", voice, 1000);
+        void speak(t("test.go"), voice, 1000, speechLang);
         beginRecording();
         return;
       }
       setCountdown(n);
-      if (n < 3) void speak(String(n), voice, 900);
+      if (n < 3) void speak(String(n), voice, 900, speechLang);
       timersRef.current.push(window.setTimeout(() => step(n - 1), 1000));
     };
     step(3);
-  }, [beginRecording, go, voice]);
+  }, [beginRecording, go, voice, t, speechLang]);
 
   const cancel = useCallback(() => {
     clearTimers();
@@ -281,8 +303,11 @@ export function TapExam() {
     go("preview");
   }, [go]);
 
+  // Focus follows the phase, so keyboard users never land on <body> when a button is replaced.
   useEffect(() => {
     if (phase === "result") resultHeadingRef.current?.querySelector<HTMLElement>("#result-title")?.focus();
+    if (phase === "countdown") stopBtnRef.current?.focus();
+    if (phase === "preview" && document.activeElement === document.body) startBtnRef.current?.focus();
   }, [phase]);
 
   const exportJson = useCallback(() => {
@@ -308,25 +333,27 @@ export function TapExam() {
     } catch (err) {
       setSave({
         state: "error",
-        msg: err instanceof ApiError ? err.message : "Saving didn't work. Your result is still on this page.",
+        msg: err instanceof ApiError ? err.message : t("test.saveFail"),
       });
     }
-  }, [analysis, durationS]);
+  }, [analysis, durationS, t]);
 
   const cameraOn = phase !== "intro" && phase !== "starting" && !(phase === "error" && !streamRef.current);
   const recordingNow = phase === "recording";
-  const handLabel = hand === "right" ? "right hand" : "left hand";
+  const handLabel = t(hand === "right" ? "exam.right" : "exam.left");
+  const otherHandLabel = t(hand === "right" ? "exam.left" : "exam.right");
+  const shownError = error ? localizeProblem(error, t) : null;
 
   return (
     <div className="flex flex-col gap-6">
       {phase === "intro" || phase === "starting" || (phase === "error" && !streamRef.current) ? (
         <section aria-labelledby="setup-title" className="grid gap-6 rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7 md:grid-cols-[1.2fr_1fr]">
           <div className="flex flex-col gap-4">
-            <h2 id="setup-title" className="text-2xl font-extrabold">Before you start</h2>
+            <h2 id="setup-title" className="text-2xl font-extrabold">{t("test.before")}</h2>
             <ul className="flex list-disc flex-col gap-2 pl-5 text-slate">
-              <li>Sit in good light, facing the screen, with your elbow resting if you can.</li>
-              <li>Hold the hand you are testing up to the camera, palm facing it.</li>
-              <li>The camera picture stays on this device. Nothing is recorded or uploaded.</li>
+              <li>{t("test.tip1")}</li>
+              <li>{t("test.tip2")}</li>
+              <li>{t("test.tip3")}</li>
             </ul>
             <Options
               hand={hand}
@@ -339,19 +366,19 @@ export function TapExam() {
             />
           </div>
           <div className="flex flex-col justify-end gap-4">
-            {phase === "error" && error ? (
-              <Alert title={error.title} action={<Button onClick={startCamera}>Try again</Button>}>
-                {error.help}
+            {phase === "error" && shownError ? (
+              <Alert title={shownError.title} action={<Button onClick={startCamera}>{t("common.tryAgain")}</Button>}>
+                {shownError.help}
               </Alert>
             ) : null}
             {phase === "starting" ? (
-              <Spinner label="Starting the camera and hand tracker…" />
+              <Spinner label={t("exam.cameraReady")} />
             ) : phase !== "error" ? (
               <Button onClick={startCamera} className="w-full sm:w-auto">
-                Turn on camera
+                {t("test.turnOn")}
               </Button>
             ) : null}
-            <p className="text-sm text-slate">Your browser will ask for permission to use the camera.</p>
+            <p className="text-sm text-slate">{t("test.permission")}</p>
           </div>
         </section>
       ) : null}
@@ -364,14 +391,14 @@ export function TapExam() {
               ref={videoRef}
               playsInline
               muted
-              aria-label="Your camera picture, shown as a mirror"
+              aria-label={t("exam.videoLabel")}
               className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
             />
             <canvas ref={overlayRef} aria-hidden="true" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             <FramingGuide ok={!!quality?.ok} active={!recordingNow} />
             {phase === "countdown" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-panel/70 p-6 text-center text-white">
-                <p className="max-w-md text-xl font-bold sm:text-2xl">{INSTRUCTION}</p>
+                <p className="max-w-md text-xl font-bold sm:text-2xl">{t("task.tap.say")}</p>
                 <p className="font-mono text-8xl font-medium text-signal" aria-hidden="true">
                   {countdown}
                 </p>
@@ -379,12 +406,14 @@ export function TapExam() {
             ) : null}
             {phase === "analyzing" ? (
               <div className="absolute inset-0 flex items-center justify-center bg-panel/75 text-white">
-                <p className="text-xl font-bold" role="status">Measuring your taps…</p>
+                <p className="text-xl font-bold" role="status">
+                  {t("test.measuring")}
+                </p>
               </div>
             ) : null}
           </div>
           <p className="sr-only" aria-live="assertive">
-            {phase === "countdown" ? `Starting in ${countdown}` : phase === "recording" ? "Recording. Start tapping." : ""}
+            {phase === "countdown" ? t("test.startingIn", { n: countdown }) : phase === "recording" ? t("test.recordingNow") : ""}
           </p>
         </div>
 
@@ -392,24 +421,28 @@ export function TapExam() {
           <div className="on-panel flex flex-col gap-3 rounded-[var(--radius-panel)] bg-panel p-5 text-white">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[0.95rem] text-white/80">Taps counted</p>
-                <p aria-live="polite" aria-atomic="true" className="font-mono text-7xl font-medium leading-none text-signal sm:text-8xl">
+                <p className="text-[0.95rem] text-white/80">{t("test.tapsCounted")}</p>
+                {/* Not a live region: it changes several times a second. A throttled summary is announced instead. */}
+                <p aria-live="off" className="font-mono text-7xl font-medium leading-none text-signal sm:text-8xl">
                   <span key={tapCount} className={`inline-block ${tapCount ? "count-pop" : ""}`}>
                     {tapCount}
                   </span>
                 </p>
+                <p className="sr-only" aria-live="polite" aria-atomic="true">
+                  {recordingNow && tapCount >= 5 ? t("test.tapsSoFar", { n: Math.floor(tapCount / 5) * 5 }) : ""}
+                </p>
               </div>
               <div className="text-right">
-                <p className="text-[0.95rem] text-white/80">{recordingNow ? "Seconds left" : "Test length"}</p>
+                <p className="text-[0.95rem] text-white/80">{recordingNow ? t("exam.secondsLeft") : t("test.length")}</p>
                 <p className="font-mono text-4xl font-medium leading-none">{recordingNow ? secondsLeft : durationS}</p>
               </div>
             </div>
             <canvas ref={traceRef} aria-hidden="true" className="h-28 w-full rounded-lg" />
-            <p className="text-sm text-white/75">Live distance between your thumb and index finger. Lines mark counted taps.</p>
+            <p className="text-sm text-white/75">{t("test.traceNote")}</p>
           </div>
 
           {phase === "preview" || phase === "countdown" || phase === "recording" ? (
-            <QualityPanel quality={quality} delegate={delegate} />
+            <QualityPanel quality={quality} delegate={delegate} t={t} />
           ) : null}
 
           {phase === "preview" ? (
@@ -424,26 +457,26 @@ export function TapExam() {
               speechOk={speechOk}
                 compact
               />
-              <Button onClick={startCountdown} disabled={!quality?.ok} className="w-full">
-                Start {durationS}-second test, {handLabel}
+              <Button ref={startBtnRef} onClick={startCountdown} disabled={!quality?.ok} className="w-full">
+                {t("test.start", { s: durationS, hand: handLabel })}
               </Button>
               {!quality?.ok ? (
                 <Button variant="ghost" onClick={startCountdown} className="self-start">
-                  Start anyway
+                  {t("test.startAnyway")}
                 </Button>
               ) : null}
             </div>
           ) : null}
 
           {phase === "countdown" || phase === "recording" ? (
-            <Button variant="secondary" onClick={cancel}>
-              Stop and go back
+            <Button ref={stopBtnRef} variant="secondary" onClick={cancel}>
+              {t("exam.stop")}
             </Button>
           ) : null}
 
-          {phase === "error" && streamRef.current && error ? (
-            <Alert title={error.title} action={<Button onClick={() => go("preview")}>Try again</Button>}>
-              {error.help}
+          {phase === "error" && streamRef.current && shownError ? (
+            <Alert title={shownError.title} action={<Button onClick={() => go("preview")}>{t("common.tryAgain")}</Button>}>
+              {shownError.help}
             </Alert>
           ) : null}
         </div>
@@ -454,16 +487,17 @@ export function TapExam() {
           <ResultCard
             analysis={analysis}
             handLabel={handLabel}
+            notice={wrongHand ? t("exam.wrongHand", { seen: otherHandLabel, selected: handLabel }) : undefined}
             actions={
               <>
                 <Button onClick={saveToRecord} disabled={save.state === "saving" || save.state === "saved"}>
-                  {save.state === "saving" ? "Saving…" : save.state === "saved" ? "Saved to my record" : "Save to my record"}
+                  {save.state === "saving" ? t("test.saving") : save.state === "saved" ? t("test.saved") : t("test.save")}
                 </Button>
                 <Button variant="secondary" onClick={exportJson}>
-                  Export recording JSON
+                  {t("test.export")}
                 </Button>
                 <Button variant="secondary" onClick={() => go("preview")}>
-                  Test again
+                  {t("test.again")}
                 </Button>
                 <Button
                   variant="secondary"
@@ -472,7 +506,7 @@ export function TapExam() {
                     go("preview");
                   }}
                 >
-                  Test {hand === "right" ? "left" : "right"} hand
+                  {t("test.otherHand", { hand: otherHandLabel })}
                 </Button>
               </>
             }
@@ -480,15 +514,15 @@ export function TapExam() {
           <div aria-live="polite" className="mt-4">
             {save.state === "saved" && save.patientId ? (
               <p className="rounded-[var(--radius-control)] bg-mist px-4 py-3">
-                Saved. Only the measurements were sent, never the video.{" "}
-                <Link className="font-semibold text-teal underline underline-offset-4" href={`/patients/${save.patientId}`}>
-                  Open my record
+                {t("test.savedNote")}{" "}
+                <Link className="font-semibold text-teal underline underline-offset-4" href={`/patients/${encodeURIComponent(save.patientId)}`}>
+                  {t("test.openRecord")}
                 </Link>
               </p>
             ) : null}
             {save.state === "error" ? (
-              <Alert title="Your result wasn't saved." action={<Button onClick={saveToRecord}>Try saving again</Button>}>
-                {save.msg} You can also export the recording and keep the file.
+              <Alert title={t("test.notSaved")} action={<Button onClick={saveToRecord}>{t("summary.saveAgain")}</Button>}>
+                {save.msg} {t("test.notSavedHelp")}
               </Alert>
             ) : null}
           </div>
@@ -500,32 +534,32 @@ export function TapExam() {
   );
 }
 
-function QualityPanel({ quality, delegate }: { quality: LiveQuality | null; delegate: string }) {
+function QualityPanel({ quality, delegate, t }: { quality: LiveQuality | null; delegate: string; t: T }) {
   const ok = !!quality?.ok;
   return (
     <div
       className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 ${ok ? "border-teal bg-mist" : "border-signal bg-signal-soft"}`}
     >
       <p className="font-semibold" aria-live="polite">
-        {quality ? quality.message : "Looking for your hand…"}
+        {quality ? t(`quality.${quality.code}`, { fps: Math.round(quality.fps) }) : t("quality.looking")}
       </p>
       {quality ? (
         <dl className="mt-2 grid grid-cols-3 gap-2 text-sm text-slate">
           <div>
-            <dt>Hand in view</dt>
+            <dt>{t("quality.inView")}</dt>
             <dd className="font-mono text-base text-ink">{Math.round(quality.handSeen * 100)}%</dd>
           </div>
           <div>
-            <dt>Hand size</dt>
+            <dt>{t("quality.size")}</dt>
             <dd className="font-mono text-base text-ink">{Math.round(quality.scalePx)} px</dd>
           </div>
           <div>
-            <dt>Frame rate</dt>
+            <dt>{t("quality.fps")}</dt>
             <dd className="font-mono text-base text-ink">{Math.round(quality.fps)}/s</dd>
           </div>
         </dl>
       ) : null}
-      {delegate ? <p className="mt-2 text-xs text-slate">Hand tracking runs on this device ({delegate === "GPU" ? "graphics chip" : "processor"}).</p> : null}
+      {delegate ? <p className="mt-2 text-xs text-slate">{t(delegate === "GPU" ? "quality.gpu" : "quality.cpu")}</p> : null}
     </div>
   );
 }
@@ -570,23 +604,24 @@ function Options({
   speechOk: boolean;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const pill =
     "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-line bg-card px-3 font-semibold text-ink has-[:checked]:border-teal has-[:checked]:bg-mist has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-teal";
   return (
     <div className={`flex flex-col ${compact ? "gap-3" : "gap-4"}`}>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-semibold">Which hand are you testing?</legend>
+        <legend className="mb-2 font-semibold">{t("test.whichHand")}</legend>
         <div className="grid grid-cols-2 gap-2">
           {(["left", "right"] as const).map((h) => (
             <label key={h} className={pill}>
               <input type="radio" name={compact ? "hand-c" : "hand"} value={h} checked={hand === h} onChange={() => setHand(h)} className="sr-only" />
-              {h === "left" ? "Left hand" : "Right hand"}
+              {h === "left" ? t("test.leftHand") : t("test.rightHand")}
             </label>
           ))}
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-semibold">How long?</legend>
+        <legend className="mb-2 font-semibold">{t("test.howLong")}</legend>
         <div className="grid grid-cols-2 gap-2">
           {([10, 20] as const).map((d) => (
             <label key={d} className={pill}>
@@ -598,7 +633,7 @@ function Options({
                 onChange={() => setDurationS(d)}
                 className="sr-only"
               />
-              {d === 10 ? "Standard, 10 s" : "Quick check, 20 s"}
+              {d === 10 ? t("test.standard") : t("test.quick20")}
             </label>
           ))}
         </div>
@@ -606,7 +641,7 @@ function Options({
       {speechOk ? (
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} className="h-5 w-5 accent-teal" />
-          Read the instructions out loud
+          {t("exam.voiceToggle")}
         </label>
       ) : null}
     </div>

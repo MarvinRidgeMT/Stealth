@@ -1,11 +1,17 @@
 import type { Analysis, VoiceAnalysis } from "@motorprint/core";
 import { enqueueSession } from "./offlineQueue";
+import { resolvePatient, type PatientDeps } from "./patientResolve";
 
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 const PATIENT_KEY = "motorprint.patientId";
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(
+    message: string,
+    readonly status?: number,
+    /** Seconds from the Retry-After header (429), when the server sent one. */
+    readonly retryAfter?: number,
+  ) {
     super(message);
   }
 }
@@ -31,16 +37,23 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* body was not JSON */
     }
+    const ra = Number(res.headers.get("Retry-After"));
     throw new ApiError(
-      res.status === 404 ? "That record was not found." : detail || `The server answered with an error (${res.status}).`,
+      res.status === 404
+        ? "That record was not found."
+        : res.status === 413
+          ? "This check is too large to send. Try a shorter check."
+          : detail || `The server answered with an error (${res.status}).`,
       res.status,
+      Number.isFinite(ra) && ra > 0 ? ra : undefined,
     );
   }
   return (await res.json()) as T;
 }
 
+/** Patient ids are opaque strings (random); never parse them as numbers. */
 export type Patient = {
-  id: string | number;
+  id: string;
   display_name?: string;
   condition?: string;
   synthetic?: boolean;
@@ -49,7 +62,7 @@ export type Patient = {
 export type SessionKind = "full" | "quick" | "retest";
 
 export type Session = {
-  id: string | number;
+  id: string;
   kind?: SessionKind;
   recorded_at: string;
   analyses: Analysis[];
@@ -66,6 +79,14 @@ export function getStoredPatientId(): string | null {
   }
 }
 
+function clearStoredPatientId() {
+  try {
+    window.localStorage.removeItem(PATIENT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 function storePatientId(id: string) {
   try {
     window.localStorage.setItem(PATIENT_KEY, id);
@@ -74,26 +95,60 @@ function storePatientId(id: string) {
   }
 }
 
-export async function ensurePatient(): Promise<string> {
-  const existing = getStoredPatientId();
-  if (existing) return existing;
-  const p = await request<Patient>("/api/patients", {
-    method: "POST",
-    body: JSON.stringify({ display_name: "My record", condition: "other" }),
-  });
-  const id = String(p.id);
-  storePatientId(id);
+let checkedThisLoad: string | null = null;
+
+const patientDeps: PatientDeps = {
+  getStored: getStoredPatientId,
+  setStored: storePatientId,
+  clearStored: clearStoredPatientId,
+  fetchPatient: async (id) => {
+    try {
+      const patient = await request<Patient>(`/api/patients/${encodeURIComponent(id)}`);
+      return { status: 200, patient };
+    } catch (err) {
+      return { status: err instanceof ApiError ? err.status : undefined };
+    }
+  },
+  createPatient: async () => {
+    const p = await request<Patient>("/api/patients", {
+      method: "POST",
+      body: JSON.stringify({ display_name: "My record", condition: "other" }),
+    });
+    return String(p.id);
+  },
+};
+
+/**
+ * The patient record this device saves into. The stored id is re-checked once per page load: if the server
+ * answers 404 (record reset or deleted) or the record is the synthetic demo patient, it is replaced by a new one.
+ */
+export async function ensurePatient(opts: { forceNew?: boolean } = {}): Promise<string> {
+  const stored = getStoredPatientId();
+  const id = await resolvePatient(patientDeps, { forceNew: opts.forceNew, skipCheck: !opts.forceNew && !!stored && stored === checkedThisLoad });
+  checkedThisLoad = id;
   return id;
+}
+
+/** 404: the record is gone. 403: the server refused (the synthetic demo patient). Both mean "use a fresh record". */
+const wrongRecord = (err: unknown) => err instanceof ApiError && (err.status === 404 || err.status === 403);
+
+async function postSession(body: unknown, patientId?: string | null): Promise<{ patientId: string; session: Session }> {
+  let pid = patientId ?? (await ensurePatient());
+  const send = (id: string) =>
+    request<Session>(`/api/patients/${encodeURIComponent(id)}/sessions`, { method: "POST", body: JSON.stringify(body) });
+  try {
+    return { patientId: pid, session: await send(pid) };
+  } catch (err) {
+    if (!wrongRecord(err)) throw err;
+    // Stale or synthetic record: start a new one and retry once.
+    pid = await ensurePatient({ forceNew: true });
+    return { patientId: pid, session: await send(pid) };
+  }
 }
 
 /** Uploads only the computed Analysis (features + downsampled series). Never video or audio. */
 export async function saveSession(analysis: Analysis, kind: "full" | "quick"): Promise<{ patientId: string; session: Session }> {
-  const patientId = await ensurePatient();
-  const session = await request<Session>(`/api/patients/${encodeURIComponent(patientId)}/sessions`, {
-    method: "POST",
-    body: JSON.stringify({ kind, recorded_at: new Date().toISOString(), analyses: [analysis] }),
-  });
-  return { patientId, session };
+  return postSession({ kind, recorded_at: new Date().toISOString(), analyses: [analysis] });
 }
 
 export type SessionBody = { kind: SessionKind; recorded_at: string; analyses: Analysis[]; voice?: VoiceAnalysis };
@@ -106,14 +161,10 @@ export type SessionBody = { kind: SessionKind; recorded_at: string; analyses: An
 export async function saveExam(
   body: SessionBody,
 ): Promise<{ status: "saved"; patientId: string; session: Session } | { status: "queued"; patientId: string | null }> {
-  let patientId = getStoredPatientId();
+  const patientId = getStoredPatientId();
   try {
-    patientId = await ensurePatient();
-    const session = await request<Session>(`/api/patients/${encodeURIComponent(patientId)}/sessions`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-    return { status: "saved", patientId, session };
+    const r = await postSession(body);
+    return { status: "saved", ...r };
   } catch (err) {
     // Only network failures are queued; a server that answered with an error is reported.
     if (err instanceof ApiError && err.status === undefined) {
@@ -127,8 +178,8 @@ export async function saveExam(
 /** Posts one queued session. Returns "sent", "drop" (server rejected it for good) or "retry" (still offline). */
 export async function postQueuedSession(patientId: string | null, body: SessionBody): Promise<"sent" | "drop" | "retry"> {
   try {
-    const pid = patientId ?? (await ensurePatient());
-    await request<Session>(`/api/patients/${encodeURIComponent(pid)}/sessions`, { method: "POST", body: JSON.stringify(body) });
+    // A queued id may be stale by now; postSession replaces a 404/403 record and retries once.
+    await postSession(body, patientId);
     return "sent";
   } catch (err) {
     if (err instanceof ApiError && err.status !== undefined && err.status >= 400 && err.status < 500) return "drop";
@@ -145,7 +196,7 @@ export function listSessions(id: string) {
 }
 
 export function seedDemo() {
-  return request<{ patient_id: string | number }>("/api/demo/seed", { method: "POST" });
+  return request<{ patient_id: string }>("/api/demo/seed", { method: "POST" });
 }
 
 const pid = (id: string) => `/api/patients/${encodeURIComponent(id)}`;
@@ -187,6 +238,8 @@ export type Summary = {
   index_mdc?: number;
   dose_matching?: { method?: string; window_h?: number | number[]; n_baseline?: number; n_latest?: number; n_excluded?: number; note?: string } | null;
   disclaimer?: string;
+  /** Checks left out of the baseline and flags because the camera view wasn't good enough. */
+  excluded_quality?: { sessions?: number; analyses?: number } | null;
 };
 
 export function getSummary(id: string) {
@@ -220,6 +273,11 @@ export type Report = {
 
 export function getReport(id: string) {
   return request<Report>(`${pid(id)}/report`);
+}
+
+/** Asks the server to rewrite the report with AI (and check it). GET /report never calls the AI. */
+export function regenerateReport(id: string) {
+  return request<Report>(`${pid(id)}/report/regenerate`, { method: "POST" });
 }
 
 export const reportPdfUrl = (id: string) => `${API_BASE}${pid(id)}/report.pdf`;

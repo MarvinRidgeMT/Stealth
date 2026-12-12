@@ -15,6 +15,8 @@ import { Alert, Button, Card, Spinner } from "@/components/ui";
 import { ApiError, saveExam } from "@/lib/api";
 import { CameraError, openCamera, stopStream } from "@/lib/exam/camera";
 import { drawHand } from "@/lib/exam/drawing";
+import { createFrameClock, runFrameLoop } from "@/lib/exam/frameClock";
+import { handLabel, handMismatch } from "@/lib/exam/handedness";
 import { createHandTracker, type Tracker } from "@/lib/exam/handTracker";
 import { MicError, startMic, type MicCapture } from "@/lib/exam/microphone";
 import { handScalePx, judge, type LiveQuality } from "@/lib/exam/quality";
@@ -22,6 +24,7 @@ import { canSpeak, hasVoiceFor, onVoicesChanged, speak, stopSpeaking } from "@/l
 import { steadiness, type SteadyLevel, type SteadyPoint } from "@/lib/exam/steadiness";
 import { buildSteps, isCycleTask, TASK_SECONDS, VOICE_SECONDS, type Hand, type HandChoice, type Step } from "@/lib/exam/steps";
 import { SPEECH_LANG, useI18n } from "@/lib/i18n";
+import { localizeProblem } from "@/lib/i18n-errors";
 import { ExamSummary } from "./ExamSummary";
 
 type Phase = "setup" | "starting" | "ready" | "countdown" | "recording" | "analyzing" | "done" | "summary";
@@ -45,6 +48,8 @@ export function FullExam() {
   const [steady, setSteady] = useState<SteadyLevel | null>(null);
   const [quality, setQuality] = useState<LiveQuality | null>(null);
   const [micLevel, setMicLevel] = useState(0);
+  // Steps where the camera mostly saw the other hand than the one selected (R10).
+  const [wrongHand, setWrongHand] = useState<Record<string, boolean>>({});
 
   const steps = useMemo(() => buildSteps(choice), [choice]);
   const step: Step | undefined = steps[stepIdx];
@@ -55,11 +60,12 @@ export function FullExam() {
   const streamRef = useRef<MediaStream | null>(null);
   const trackerRef = useRef<Tracker | null>(null);
   const micRef = useRef<MicCapture | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const loopStopRef = useRef<(() => void) | null>(null);
+  const clockRef = useRef(createFrameClock());
+  const labelsRef = useRef<string[]>([]);
   const timersRef = useRef<number[]>([]);
   const phaseRef = useRef<Phase>("setup");
   const stepRef = useRef<Step | undefined>(undefined);
-  const lastVideoTimeRef = useRef(-1);
   const lastTsRef = useRef(0);
   const fpsRef = useRef(0);
   const seenRef = useRef<{ t: number; seen: boolean }[]>([]);
@@ -97,8 +103,8 @@ export function FullExam() {
   const say = useCallback((text: string, maxMs = 6000) => speak(text, voiceOn, maxMs, speechLang), [voiceOn, speechLang]);
 
   const stopCamera = useCallback(() => {
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
+    loopStopRef.current?.();
+    loopStopRef.current = null;
     stopStream(streamRef.current);
     streamRef.current = null;
   }, []);
@@ -122,6 +128,7 @@ export function FullExam() {
     const durationMs = Math.round(frames.length ? frames[frames.length - 1].t : TASK_SECONDS * 1000);
     const fps = durationMs > 0 ? Math.round((frames.length / (durationMs / 1000)) * 10) / 10 : 0;
     const rec: Recording = { version: 1, task: s.task, hand: s.hand, fps, durationMs, frames };
+    setWrongHand((w) => ({ ...w, [s.key]: handMismatch(labelsRef.current, s.hand) }));
     go("analyzing");
     void say(t("exam.stopNow"), 2500);
     window.setTimeout(() => {
@@ -137,16 +144,13 @@ export function FullExam() {
     }, 60);
   }, [go, say, t]);
 
-  const tick = useCallback(() => {
-    rafRef.current = requestAnimationFrame(tick);
+  /** Runs once per new camera frame. captureMs is the frame's capture time (requestVideoFrameCallback) when available. */
+  const tick = useCallback((captureMs: number) => {
     const video = videoRef.current;
     const tracker = trackerRef.current;
     if (!video || !tracker || video.readyState < 2) return;
-    if (video.currentTime === lastVideoTimeRef.current) return;
-    lastVideoTimeRef.current = video.currentTime;
-
-    let now = performance.now();
-    if (now <= lastTsRef.current) now = lastTsRef.current + 0.01;
+    const now = clockRef.current.map(captureMs);
+    if (now == null) return;
     const dt = lastTsRef.current ? now - lastTsRef.current : 0;
     lastTsRef.current = now;
     if (dt > 0 && dt < 1000) fpsRef.current = fpsRef.current ? fpsRef.current * 0.9 + (1000 / dt) * 0.1 : 1000 / dt;
@@ -190,10 +194,14 @@ export function FullExam() {
     }
 
     if (phaseRef.current === "recording" && s?.kind === "hand") {
+      if (recStartRef.current < 0) recStartRef.current = now; // first recorded frame, on the frame timeline
       const tm = now - recStartRef.current;
+      // Handedness comes from the hand the person selected (selectedHand); MediaPipe's own label is for
+      // a mirrored image and we pass unmirrored frames, so it is only kept to warn on a mismatch.
+      if (cat) labelsRef.current.push(cat.categoryName);
       const frame: Frame = {
         t: Math.round(tm * 10) / 10,
-        ...(lm && cat ? { hand: { landmarks: lm, handedness: cat.categoryName === "Left" ? "Left" : "Right", score: cat.score } } : {}),
+        ...(lm && cat ? { hand: { landmarks: lm, handedness: handLabel(s.hand), score: cat.score } } : {}),
       };
       framesRef.current.push(frame);
       if (cycleRef.current) {
@@ -226,8 +234,11 @@ export function FullExam() {
       if (!video) throw new Error("video element missing");
       video.srcObject = stream;
       await video.play();
-      go("ready");
-      if (rafRef.current == null) rafRef.current = requestAnimationFrame(tick);
+      clockRef.current.reset();
+      loopStopRef.current?.();
+      loopStopRef.current = runFrameLoop(video, tick);
+      // Only move on if nothing else changed the phase meanwhile (never cancel a step silently).
+      if (phaseRef.current === "starting") go("ready");
     } catch (err) {
       console.error(err);
       stopCamera();
@@ -273,7 +284,8 @@ export function FullExam() {
     lastSecondRef.current = -1;
     lastCountRef.current = 0;
     setCount(0);
-    recStartRef.current = performance.now();
+    recStartRef.current = -1;
+    labelsRef.current = [];
     if (s.kind === "hand") {
       framesRef.current = [];
       tipRef.current = [];
@@ -374,6 +386,13 @@ export function FullExam() {
   }, [analyses, voiceResult]);
 
   const handName = (h: Hand) => t(h === "right" ? "exam.right" : "exam.left");
+  const shownProblem = problem ? localizeProblem(problem, t) : null;
+  const handResult = (key: string, hand: Hand, r: Analysis | "skipped" | undefined) => {
+    if (!r) return "";
+    if (r === "skipped") return t("exam.skipped");
+    const line = resultLine(r, t);
+    return wrongHand[key] ? `${line} ${t("exam.wrongHand", { seen: handName(hand === "right" ? "left" : "right"), selected: handName(hand) })}` : line;
+  };
   const stepTitle = step ? (step.kind === "voice" ? t("task.voice") : `${t(`task.${step.task}` as Parameters<typeof t>[0])}, ${handName(step.hand)}`) : "";
   const stepSay = step ? t((step.kind === "voice" ? "task.voice.say" : `task.${step.task}.say`) as Parameters<typeof t>[0]) : "";
   const cameraStep = step?.kind === "hand" && phase !== "setup" && phase !== "summary";
@@ -389,7 +408,7 @@ export function FullExam() {
         voice={voiceResult}
         onSave={save}
         onRestart={restart}
-        errorText={(e) => (e instanceof ApiError ? e.message : "Saving didn't work. Your results are still on this page.")}
+        errorText={(e) => (e instanceof ApiError ? e.message : t("exam.saveFail"))}
       />
     );
   }
@@ -432,19 +451,19 @@ export function FullExam() {
             </ol>
           </div>
           <div className="flex flex-col justify-end gap-4">
-            {problem ? (
-              <Alert title={problem.title} action={<Button onClick={startCamera}>Try again</Button>}>
-                {problem.help}
+            {shownProblem ? (
+              <Alert title={shownProblem.title} action={<Button onClick={startCamera}>{t("common.tryAgain")}</Button>}>
+                {shownProblem.help}
               </Alert>
             ) : null}
             {phase === "starting" ? (
-              <Spinner label="Starting the camera and hand tracker…" />
+              <Spinner label={t("exam.cameraReady")} />
             ) : !problem ? (
               <Button onClick={startCamera} className="w-full sm:w-auto">
                 {t("exam.start")}
               </Button>
             ) : null}
-            <p className="text-sm text-slate">Your browser will ask for permission to use the camera, and later the microphone.</p>
+            <p className="text-sm text-slate">{t("exam.permission")}</p>
           </div>
         </Card>
       ) : null}
@@ -466,7 +485,7 @@ export function FullExam() {
       <div className={cameraStep || phase === "starting" ? "grid gap-5 lg:grid-cols-[1.35fr_1fr]" : "hidden"}>
         <div className="on-panel relative overflow-hidden rounded-[var(--radius-panel)] bg-panel">
           <div className="relative aspect-[4/3] w-full">
-            <video ref={videoRef} playsInline muted aria-label="Your camera picture, shown as a mirror" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+            <video ref={videoRef} playsInline muted aria-label={t("exam.videoLabel")} className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             <canvas ref={overlayRef} aria-hidden="true" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             {phase === "countdown" ? <Countdown n={countdown} /> : null}
             {phase === "analyzing" ? (
@@ -486,22 +505,25 @@ export function FullExam() {
             secondsLeft={phase === "recording" ? secondsLeft : TASK_SECONDS}
             recording={phase === "recording"}
             labels={{ count: t("exam.count"), seconds: t("exam.secondsLeft"), steadiness: t("exam.steadiness"), steady: t("exam.steady"), some: t("exam.someMovement"), more: t("exam.moreMovement") }}
+            soFar={(n) => t("exam.soFar", { n })}
           />
           {quality && (phase === "ready" || active) ? (
             <p aria-live="polite" className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 font-semibold ${quality.ok ? "border-teal bg-mist" : "border-signal bg-signal-soft"}`}>
-              {quality.message}
+              {t(`quality.${quality.code}`, { fps: Math.round(quality.fps) })}
             </p>
           ) : null}
-          <StepActions
-            phase={phase}
-            done={!!current}
-            onStart={startStep}
-            onCancel={cancel}
-            onNext={next}
-            onSkip={skip}
-            t={t}
-            resultText={current && current !== "skipped" ? resultLine(current) : current === "skipped" ? "This step was skipped." : ""}
-          />
+          {cameraStep || phase === "starting" ? (
+            <StepActions
+              phase={phase}
+              done={!!current}
+              onStart={startStep}
+              onCancel={cancel}
+              onNext={next}
+              onSkip={skip}
+              t={t}
+              resultText={step?.kind === "hand" ? handResult(step.key, step.hand, current) : ""}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -527,7 +549,7 @@ export function FullExam() {
             <p className="text-sm text-white/75">{t("voice.private")}</p>
           </div>
           <div className="flex flex-col gap-4">
-            {problem ? <Alert title={problem.title}>{problem.help}</Alert> : null}
+            {shownProblem ? <Alert title={shownProblem.title}>{shownProblem.help}</Alert> : null}
             {phase === "analyzing" ? <Spinner label={t("exam.measuring")} /> : null}
             <StepActions
               phase={phase}
@@ -538,7 +560,7 @@ export function FullExam() {
               onSkip={next}
               t={t}
               startLabel={t("voice.mic")}
-              resultText={phase === "done" ? (voiceResult ? voiceLine(voiceResult) : "The sound couldn't be measured.") : ""}
+              resultText={phase === "done" ? (voiceResult ? voiceLine(voiceResult, t) : t("exam.voiceFail")) : ""}
             />
           </div>
         </div>
@@ -555,14 +577,15 @@ export function FullExam() {
 const PILL =
   "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-line bg-card px-3 text-center font-semibold text-ink has-[:checked]:border-teal has-[:checked]:bg-mist has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-teal";
 
-function resultLine(a: Analysis): string {
+function resultLine(a: Analysis, t: T): string {
   const f = a.features as unknown as Record<string, number>;
-  if (typeof f.tapCount === "number") return `${f.tapCount} movements, ${f.rateHz.toFixed(1)} per second.${a.quality.ok ? "" : " Check quality was low; you can do it again."}`;
-  return `Measured.${a.quality.ok ? "" : " Your hand was not always in view; you can do it again."}`;
+  if (typeof f.tapCount === "number")
+    return `${t("exam.resultCount", { n: f.tapCount, rate: f.rateHz.toFixed(1) })}${a.quality.ok ? "" : ` ${t("exam.resultLow")}`}`;
+  return `${t("exam.resultMeasured")}${a.quality.ok ? "" : ` ${t("exam.resultNotInView")}`}`;
 }
 
-function voiceLine(v: VoiceAnalysis): string {
-  return `${v.features.syllables} syllables, ${v.features.rateHz.toFixed(1)} per second.${v.quality.ok ? "" : ` ${v.quality.reasons[0] ?? ""}`}`;
+function voiceLine(v: VoiceAnalysis, t: T): string {
+  return `${t("exam.voiceResult", { n: v.features.syllables, rate: v.features.rateHz.toFixed(1) })}${v.quality.ok ? "" : ` ${t("exam.voiceLow")}`}`;
 }
 
 function Countdown({ n }: { n: number }) {
@@ -598,20 +621,39 @@ function StepActions({
   resultText: string;
   startLabel?: string;
 }) {
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const showDone = phase === "done" || (done && phase !== "starting" && phase !== "countdown" && phase !== "recording" && phase !== "analyzing");
+  // Keep keyboard focus on the control that replaces the one just pressed (Start -> Stop -> Next step).
+  // On "ready" the step heading takes focus instead (see FullExam).
+  useEffect(() => {
+    if (phase === "countdown" || phase === "done") primaryRef.current?.focus();
+  }, [phase]);
+  if (phase === "starting")
+    return (
+      <div className="flex flex-col gap-3">
+        <Button disabled aria-describedby="camera-getting-ready" className="w-full">
+          {startLabel ?? t("exam.begin")}
+        </Button>
+        {/* Visible next to the disabled button; the setup card's spinner is the live status, so this is plain text. */}
+        <p id="camera-getting-ready" className="text-slate">
+          {t("exam.cameraReady")}
+        </p>
+      </div>
+    );
   if (phase === "countdown" || phase === "recording")
     return (
-      <Button variant="secondary" onClick={onCancel}>
+      <Button ref={primaryRef} variant="secondary" onClick={onCancel}>
         {t("exam.stop")}
       </Button>
     );
   if (phase === "analyzing") return null;
-  if (phase === "done" || done)
+  if (showDone)
     return (
       <div className="flex flex-col gap-3">
         <p role="status" className="rounded-[var(--radius-control)] bg-mist px-4 py-3">
           {resultText}
         </p>
-        <Button onClick={onNext} className="w-full">
+        <Button ref={primaryRef} onClick={onNext} className="w-full">
           {t("exam.next")}
         </Button>
         <Button variant="secondary" onClick={onStart}>
@@ -638,6 +680,7 @@ function LivePanel({
   secondsLeft,
   recording,
   labels,
+  soFar,
 }: {
   cycle: boolean;
   count: number;
@@ -645,7 +688,11 @@ function LivePanel({
   secondsLeft: number;
   recording: boolean;
   labels: { count: string; seconds: string; steadiness: string; steady: string; some: string; more: string };
+  soFar: (n: number) => string;
 }) {
+  // The big counter updates on every movement but is not a live region (it would flood a screen reader).
+  // A separate, throttled summary is announced every 5 movements; the final count is read from the result.
+  const announced = recording && count >= 5 ? Math.floor(count / 5) * 5 : 0;
   const steps: SteadyLevel[] = ["steady", "some", "more"];
   const idx = steady ? steps.indexOf(steady) : -1;
   return (
@@ -654,10 +701,13 @@ function LivePanel({
         {cycle ? (
           <div>
             <p className="text-[0.95rem] text-white/80">{labels.count}</p>
-            <p aria-live="polite" aria-atomic="true" className="font-mono text-7xl font-medium leading-none text-signal sm:text-8xl">
+            <p aria-live="off" className="font-mono text-7xl font-medium leading-none text-signal sm:text-8xl">
               <span key={count} className={`inline-block ${count ? "count-pop" : ""}`}>
                 {count}
               </span>
+            </p>
+            <p className="sr-only" aria-live="polite" aria-atomic="true">
+              {announced ? soFar(announced) : ""}
             </p>
           </div>
         ) : (

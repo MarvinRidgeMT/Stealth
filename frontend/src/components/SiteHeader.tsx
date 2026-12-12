@@ -1,16 +1,19 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useI18n } from "@/lib/i18n";
+import type { Key } from "@/lib/i18n-strings";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 const links = [
-  { href: "/exam", label: "Full check" },
-  { href: "/test", label: "Quick tap test" },
-  { href: "/validation", label: "Accuracy" },
-  { href: "/demo", label: "Demo patient" },
+  { href: "/exam", label: "nav.exam" as Key },
+  { href: "/test", label: "nav.test" as Key },
+  { href: "/validation", label: "nav.validation" as Key },
+  { href: "/demo", label: "nav.demo" as Key },
 ];
 
 export function SiteHeader() {
+  const { t } = useI18n();
   const path = usePathname();
   return (
     <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
@@ -19,7 +22,7 @@ export function SiteHeader() {
         MotorPrint
       </Link>
       <div className="flex flex-wrap items-center gap-2">
-      <nav aria-label="Main">
+      <nav aria-label={t("nav.main")}>
         <ul className="flex flex-wrap gap-1">
           {links.map((l) => {
             const active = path === l.href;
@@ -32,7 +35,7 @@ export function SiteHeader() {
                     active ? "bg-ink text-white" : "text-slate hover:bg-mist hover:text-ink"
                   }`}
                 >
-                  {l.label}
+                  {t(l.label)}
                 </Link>
               </li>
             );

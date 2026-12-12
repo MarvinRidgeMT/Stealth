@@ -1,9 +1,15 @@
 "use client";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { SessionBody } from "./api";
+import { claim, newClientId } from "./queueClaim";
 
-/** Sessions saved while offline. Holds measurements only (features + downsampled series), never video or audio. */
-type Queued = { id?: number; patientId: string | null; body: SessionBody; queuedAt: string };
+/**
+ * Sessions saved while offline. Holds measurements only (features + downsampled series), never video or audio.
+ * Each item has a clientId (uuid). The backend schema forbids extra fields, so the clientId is not sent; it is
+ * used here to stop two tabs (or two flushes) sending the same item: a cross-tab lock (navigator.locks) plus an
+ * in-flight claim written atomically in IndexedDB before each POST.
+ */
+type Queued = { id?: number; clientId: string; patientId: string | null; body: SessionBody; queuedAt: string; inflightAt?: number; inflightBy?: string };
 
 interface QueueDB extends DBSchema {
   sessions: { key: number; value: Queued };
@@ -20,7 +26,7 @@ function db() {
 }
 
 export async function enqueueSession(item: { patientId: string | null; body: SessionBody }) {
-  await (await db()).add("sessions", { ...item, queuedAt: new Date().toISOString() });
+  await (await db()).add("sessions", { ...item, clientId: newClientId(), queuedAt: new Date().toISOString() });
   notify();
 }
 
@@ -32,19 +38,55 @@ export async function queuedCount(): Promise<number> {
   }
 }
 
+const TAB_ID = newClientId();
 let flushing = false;
-/** Sends queued sessions in order. Stops at the first one that still can't reach the server. */
+
+/** Atomically claims a queued item for this tab. Returns it, or null if it is gone or another tab is sending it. */
+async function claimItem(d: IDBPDatabase<QueueDB>, key: number): Promise<Queued | null> {
+  const tx = d.transaction("sessions", "readwrite");
+  const cur = await tx.store.get(key);
+  const claimed = cur ? claim({ ...cur, clientId: cur.clientId ?? `legacy-${key}` }, Date.now(), TAB_ID) : null;
+  if (claimed) await tx.store.put(claimed);
+  await tx.done;
+  return claimed;
+}
+
+async function release(d: IDBPDatabase<QueueDB>, key: number) {
+  const tx = d.transaction("sessions", "readwrite");
+  const cur = await tx.store.get(key);
+  if (cur && cur.inflightBy === TAB_ID) await tx.store.put({ ...cur, inflightAt: undefined, inflightBy: undefined });
+  await tx.done;
+}
+
+async function flushOnce(post: (patientId: string | null, body: SessionBody) => Promise<"sent" | "drop" | "retry">) {
+  const d = await db();
+  const keys = await d.getAllKeys("sessions");
+  for (const key of keys) {
+    const it = await claimItem(d, key);
+    if (!it) continue; // already sent, or another tab has it
+    const r = await post(it.patientId, it.body);
+    if (r === "retry") {
+      await release(d, key);
+      break;
+    }
+    if (r === "drop") console.warn("MotorPrint: the server rejected a queued session; it was removed.");
+    await d.delete("sessions", key);
+  }
+}
+
+/** Sends queued sessions in order, one tab at a time. Stops at the first one that still can't reach the server. */
 export async function flushQueue(post: (patientId: string | null, body: SessionBody) => Promise<"sent" | "drop" | "retry">) {
   if (flushing) return;
   flushing = true;
   try {
-    const d = await db();
-    const items = await d.getAll("sessions");
-    for (const it of items) {
-      const r = await post(it.patientId, it.body);
-      if (r === "retry") break;
-      if (r === "drop") console.warn("MotorPrint: the server rejected a queued session; it was removed.");
-      await d.delete("sessions", it.id!);
+    const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+    if (locks?.request) {
+      // ifAvailable: if another tab is flushing, skip; it will send everything.
+      await locks.request("motorprint-offline-flush", { ifAvailable: true }, async (lock) => {
+        if (lock) await flushOnce(post);
+      });
+    } else {
+      await flushOnce(post);
     }
   } catch (err) {
     console.warn("MotorPrint: offline queue unavailable", err);

@@ -52,15 +52,15 @@ export function ExamSummary({
         <h2 id="summary-title" ref={headingRef} tabIndex={-1} className="text-2xl font-extrabold">
           {t("summary.title")}
         </h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("common.scrollTable", { name: t("summary.caption") })}>
           <table className="w-full min-w-[34rem] text-left">
-            <caption className="sr-only">Results of each step of the full check</caption>
+            <caption className="sr-only">{t("summary.caption")}</caption>
             <thead className="border-b border-line text-[0.95rem] text-slate">
               <tr>
-                <th scope="col" className="py-2 pr-3 font-semibold">Movement</th>
-                <th scope="col" className="py-2 pr-3 font-semibold">Hand</th>
-                <th scope="col" className="py-2 pr-3 font-semibold">Result</th>
-                <th scope="col" className="py-2 font-semibold">Picture quality</th>
+                <th scope="col" className="py-2 pr-3 font-semibold">{t("summary.colMovement")}</th>
+                <th scope="col" className="py-2 pr-3 font-semibold">{t("summary.colHand")}</th>
+                <th scope="col" className="py-2 pr-3 font-semibold">{t("summary.colResult")}</th>
+                <th scope="col" className="py-2 font-semibold">{t("summary.colQuality")}</th>
               </tr>
             </thead>
             <tbody>
@@ -71,18 +71,18 @@ export function ExamSummary({
                       <td className="py-2 pr-3">{t("task.voice")}</td>
                       <td className="py-2 pr-3 text-slate">–</td>
                       <td className="py-2 pr-3 font-mono">
-                        {voice ? `${voice.features.syllables} syllables, ${fmt.num(voice.features.rateHz)}/s` : "Skipped"}
+                        {voice ? t("summary.syllables", { n: voice.features.syllables, rate: fmt.num(voice.features.rateHz) }) : t("summary.skipped")}
                       </td>
-                      <td className="py-2">{voice ? (voice.quality.ok ? "Good" : voice.quality.reasons[0] ?? "Low") : "–"}</td>
+                      <td className="py-2">{voice ? (voice.quality.ok ? t("summary.good") : t("summary.low")) : "–"}</td>
                     </tr>
                   );
                 const r = results[s.key];
                 return (
                   <tr key={s.key} className="border-b border-line last:border-0">
                     <td className="py-2 pr-3">{t(`task.${s.task}` as Parameters<typeof t>[0])}</td>
-                    <td className="py-2 pr-3">{s.hand === "right" ? "Right" : "Left"}</td>
-                    <td className="py-2 pr-3 font-mono">{!r || r === "skipped" ? "Skipped" : describe(r.features)}</td>
-                    <td className="py-2">{!r || r === "skipped" ? "–" : r.quality.ok ? "Good" : "Low: hand not always in view"}</td>
+                    <td className="py-2 pr-3">{s.hand === "right" ? t("common.right") : t("common.left")}</td>
+                    <td className="py-2 pr-3 font-mono">{!r || r === "skipped" ? t("summary.skipped") : describe(r.features, t)}</td>
+                    <td className="py-2">{!r || r === "skipped" ? "–" : r.quality.ok ? t("summary.good") : t("summary.lowView")}</td>
                   </tr>
                 );
               })}
@@ -92,7 +92,7 @@ export function ExamSummary({
 
         <div className="flex flex-wrap gap-3">
           <Button onClick={doSave} disabled={nothing || save.state === "saving" || save.state === "saved" || save.state === "queued"}>
-            {save.state === "saving" ? "Saving…" : save.state === "saved" ? "Saved to my record" : t("summary.save")}
+            {save.state === "saving" ? t("summary.saving") : save.state === "saved" ? t("summary.savedBtn") : t("summary.save")}
           </Button>
           <Button variant="secondary" onClick={onRestart}>
             {t("summary.again")}
@@ -111,7 +111,7 @@ export function ExamSummary({
           ) : null}
           {save.state === "queued" ? <p className="rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3">{t("summary.queued")}</p> : null}
           {save.state === "error" ? (
-            <Alert title="Your results weren't saved." action={<Button onClick={doSave}>Try saving again</Button>}>
+            <Alert title={t("summary.notSaved")} action={<Button onClick={doSave}>{t("summary.saveAgain")}</Button>}>
               {save.msg}
             </Alert>
           ) : null}
@@ -122,7 +122,7 @@ export function ExamSummary({
   );
 }
 
-function describe(f: TapFeatures | TremorFeatures): string {
-  if (isTap(f)) return `${f.tapCount} movements, ${fmt.num(f.rateHz)}/s`;
-  return f.bandPower > 0 ? `Main shake rhythm ${fmt.num(f.peakHz)}/s` : "No shaking measured";
+function describe(f: TapFeatures | TremorFeatures, t: ReturnType<typeof useI18n>["t"]): string {
+  if (isTap(f)) return t("summary.movements", { n: f.tapCount, rate: fmt.num(f.rateHz) });
+  return f.bandPower > 0 ? t("summary.shake", { hz: fmt.num(f.peakHz) }) : t("summary.noShake");
 }

@@ -1,11 +1,13 @@
 /* MotorPrint service worker (hand-written, no build step).
  * - App pages: network first, cached copy when offline.
  * - Next.js static assets and the MediaPipe wasm + hand model: cache first after first load.
- * - Read-only API GETs: network first, last good answer when offline.
+ * - API: only /api/validation (public, no personal data) is cached, network first.
+ *   Patient data (/api/patients/*: sessions, summary, report, doses) is NETWORK-ONLY and never stored in Cache Storage,
+ *   so nothing about a person stays on a shared device after the record is deleted.
  * POSTs are never cached here; the page queues them in IndexedDB and resends on reconnect.
  * Nothing cached here is video or audio: the camera and microphone never leave the page.
  */
-const VERSION = "mp-v1";
+const VERSION = "mp-v2"; // bump: the activate step deletes the old mp-v1 caches, including mp-v1-data
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const DATA = `${VERSION}-data`;
@@ -75,8 +77,11 @@ self.addEventListener("fetch", (event) => {
     }
     return;
   }
-  // MotorPrint API (another origin in development): read-only data, last good answer offline.
-  if (url.pathname.startsWith("/api/") && !url.pathname.endsWith(".pdf")) {
+  // MotorPrint API (another origin in development).
+  // NEVER_CACHE: patient records are network-only, no-store. Not passed to respondWith, so the browser fetches them
+  // normally and nothing is written to Cache Storage.
+  if (url.pathname.startsWith("/api/patients")) return;
+  if (url.pathname === "/api/validation") {
     event.respondWith(networkFirst(req, DATA));
   }
 });

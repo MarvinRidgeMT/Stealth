@@ -29,7 +29,8 @@ function heroTrace() {
 export default function Home() {
   const { W, H, d, peaks } = heroTrace();
   return (
-    <div className="flex flex-col gap-16 pt-6 sm:pt-10">
+    // The home page is English only; marked so screen readers use an English voice whatever language is chosen.
+    <div lang="en" className="flex flex-col gap-16 pt-6 sm:pt-10">
       <section aria-labelledby="hero-title" className="grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:items-center">
         <div className="flex max-w-xl flex-col gap-6">
           <h1 id="hero-title" className="text-4xl font-extrabold sm:text-5xl">

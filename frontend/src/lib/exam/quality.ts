@@ -25,6 +25,8 @@ export type LiveQuality = {
   scalePx: number;
   fps: number;
   ok: boolean;
+  /** Which message applies; pages translate it with the `quality.<code>` string. */
+  code: "ok" | "slow" | "noHand" | "closer" | "further";
   message: string;
 };
 
@@ -36,19 +38,24 @@ export const MIN_FPS = QUALITY.minFps;
 export function judge(handSeen: number, scalePx: number, fps: number): LiveQuality {
   let message = "Ready. Your hand is clearly in view.";
   let ok = true;
+  let code: LiveQuality["code"] = "ok";
   if (fps > 0 && fps < MIN_FPS) {
     ok = false;
+    code = "slow";
     message = `The camera is running slowly (${Math.round(fps)} frames a second). Close other tabs or apps.`;
   }
   if (handSeen < 0.8) {
     ok = false;
+    code = "noHand";
     message = "Hold one hand up inside the outline, palm facing the camera.";
   } else if (scalePx < MIN_SCALE) {
     ok = false;
+    code = "closer";
     message = "Move your hand a little closer to the camera.";
   } else if (scalePx > MAX_SCALE) {
     ok = false;
+    code = "further";
     message = "Move your hand a little further from the camera.";
   }
-  return { handSeen, scalePx, fps, ok, message };
+  return { handSeen, scalePx, fps, ok, code, message };
 }
