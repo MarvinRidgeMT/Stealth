@@ -5,6 +5,11 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 
 MAX_POINTS = 600
+MAX_ANALYSES = 12        # per session (a full exam is at most ~6 tasks x 2 hands)
+MAX_NAME = 80
+MAX_LABEL = 80
+MAX_REASONS = 20
+MAX_REASON_LEN = 200
 DISCLAIMER = "MotorPrint measures movement. It does not diagnose or give medication advice. Share results with your clinician."
 SYNTHETIC_LABEL = "Synthetic demo data"
 
@@ -26,7 +31,8 @@ UtcDatetime = Annotated[datetime, PlainSerializer(_iso_z, return_type=str)]
 
 
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # allow_inf_nan=False: NaN/Infinity would be stored and later break JSON responses (review R6).
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class Quality(Strict):
@@ -34,7 +40,7 @@ class Quality(Strict):
     coverage: float = Field(ge=0, le=1)
     handScalePx: float = Field(ge=0)
     ok: bool
-    reasons: list[str]
+    reasons: list[Annotated[str, Field(max_length=MAX_REASON_LEN)]] = Field(max_length=MAX_REASONS)
 
 
 class TapFeatures(Strict):
@@ -106,7 +112,7 @@ class VoiceAnalysis(Strict):
 
 
 class PatientIn(Strict):
-    display_name: str = Field(min_length=1, max_length=200)
+    display_name: str = Field(min_length=1, max_length=MAX_NAME)
     condition: Literal["PD", "HD", "other"] | None = None
     language: str = Field(default="en", min_length=2, max_length=20)
 
@@ -121,7 +127,7 @@ class PatientIn(Strict):
 
 class PatientOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id: int
+    id: str
     display_name: str
     condition: str | None
     language: str
@@ -130,31 +136,39 @@ class PatientOut(BaseModel):
 
 
 class SessionIn(Strict):
-    kind: Literal["full", "quick"]
+    kind: Literal["full", "quick", "retest"]  # retest: repeated same-day trials for ICC/SEM/MDC
     recorded_at: datetime
-    analyses: list[Analysis] = Field(max_length=20)
+    analyses: list[Analysis] = Field(max_length=MAX_ANALYSES)
     voice: VoiceAnalysis | None = None
+    # Idempotency key from the client (a UUID; review N5). A repeat POST with the same client_id for the same
+    # patient returns the stored session (200) instead of creating a duplicate.
+    client_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class SessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    patient_id: int
+    patient_id: str
     kind: str
     recorded_at: UtcDatetime
     analyses: list[dict]
     voice: dict | None
+    client_id: str | None = None
     created_at: UtcDatetime
+
+
+class CohortIn(Strict):
+    validation_cohort: bool
 
 
 class DoseIn(Strict):
     taken_at: datetime
-    label: str | None = Field(default=None, max_length=100)
+    label: str | None = Field(default=None, max_length=MAX_LABEL)
 
 
 class DoseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    patient_id: int
+    patient_id: str
     taken_at: UtcDatetime
     label: str | None

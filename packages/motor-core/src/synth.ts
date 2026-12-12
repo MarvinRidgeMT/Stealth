@@ -34,6 +34,41 @@ function gaussian(rand: () => number): number {
 
 const isTremor = (t: Task) => t === "tremor_rest" || t === "tremor_postural";
 
+/** Pronation-supination synth range: 120 degrees peak-to-peak at amplitude 1 (-60 .. +60 about palm-to-camera). */
+export const PRONATION_RANGE_RAD = (2 * Math.PI) / 3;
+
+// Open-close: each finger joint moves from its open template position toward a fist position
+// mcp + k*(palmCenter - mcp) (k by joint), by openness o in [0, 1] (1 = open template).
+const FINGERS: [number, number[]][] = [[1, [2, 3, 4]], [5, [6, 7, 8]], [9, [10, 11, 12]], [13, [14, 15, 16]], [17, [18, 19, 20]]];
+const FIST_K = [0.3, 0.45, 0.6];
+const PALM_CENTER: [number, number] = (() => {
+  const ids = [0, 5, 9, 13, 17];
+  return [ids.reduce((a, i) => a + TEMPLATE[i][0], 0) / 5, ids.reduce((a, i) => a + TEMPLATE[i][1], 0) / 5];
+})();
+
+function curl(local: [number, number][], o: number): [number, number, number][] {
+  const out = local.map(([x, y]) => [x, y, -0.02 * Math.hypot(x, y)] as [number, number, number]);
+  for (const [m, joints] of FINGERS) {
+    const [mx, my] = local[m];
+    joints.forEach((j, q) => {
+      const fx = mx + FIST_K[q] * (PALM_CENTER[0] - mx);
+      const fy = my + FIST_K[q] * (PALM_CENTER[1] - my);
+      const x = fx + o * (local[j][0] - fx);
+      const y = fy + o * (local[j][1] - fy);
+      // curled fingers come toward the camera
+      out[j] = [x, y, -0.02 * Math.hypot(x, y) - 0.25 * (1 - o)];
+    });
+  }
+  return out;
+}
+
+/** Rotate the hand about the forearm axis (the template y axis through the wrist) by theta radians. */
+function rotate(local: [number, number][], theta: number): [number, number, number][] {
+  const c = Math.cos(theta);
+  const sn = Math.sin(theta);
+  return local.map(([x, y]) => [x * c, y, x * sn] as [number, number, number]);
+}
+
 /** Deterministic synthetic recording with known ground truth (label.taps = true peak-opening times). */
 export function synthRecording(opts: SynthOpts = {}): Recording {
   const task = opts.task ?? "tap";
@@ -100,23 +135,43 @@ export function synthRecording(opts: SynthOpts = {}): Recording {
     let ox = 0.5 + 0.004 * Math.sin(2 * Math.PI * 0.25 * ts);
     let oy = 0.72 + 0.003 * Math.sin(2 * Math.PI * 0.4 * ts);
     if (isTremor(task)) {
-      ox += 0.05 * s * Math.sin(2 * Math.PI * tremorHz * ts);
-      oy += 0.03 * s * Math.sin(2 * Math.PI * tremorHz * ts + 0.7);
+      // tremor displacement: 0.05 hand scales (x) and 0.03 (y) at amplitude 1, tremorHz 0 = still
+      ox += 0.05 * amplitude * s * Math.sin(2 * Math.PI * tremorHz * ts);
+      oy += 0.03 * amplitude * s * Math.sin(2 * Math.PI * tremorHz * ts + 0.7);
     }
     const local = TEMPLATE.map(([x, y]) => [x, y] as [number, number]);
-    const thumbTip: [number, number] = [CONTACT[0] - (aperture / 2) * TAP_DIR[0], CONTACT[1] - (aperture / 2) * TAP_DIR[1]];
-    const indexTip: [number, number] = [CONTACT[0] + (aperture / 2) * TAP_DIR[0], CONTACT[1] + (aperture / 2) * TAP_DIR[1]];
-    local[4] = thumbTip;
-    local[3] = [(local[2][0] + thumbTip[0]) / 2, (local[2][1] + thumbTip[1]) / 2];
-    local[8] = indexTip;
-    const mcp = local[5];
-    local[6] = [mcp[0] + 0.45 * (indexTip[0] - mcp[0]), mcp[1] + 0.45 * (indexTip[1] - mcp[1])];
-    local[7] = [mcp[0] + 0.75 * (indexTip[0] - mcp[0]), mcp[1] + 0.75 * (indexTip[1] - mcp[1])];
-    const landmarks: Pt[] = local.map(([x, y], j) => ({
-      x: r5(ox + mirror * x * s + nz[j * 3]),
-      y: r5(oy + y * s + nz[j * 3 + 1]),
-      z: r5(-0.02 * Math.hypot(x, y) * s + nz[j * 3 + 2]),
-    }));
+    let landmarks: Pt[];
+    if (task === "openclose" || task === "pronation") {
+      // phase within the current cycle: 0 at cycle start (closed / pronated), 1 at mid-cycle (open / supinated)
+      let raised = 1;
+      let amp = 1;
+      if (cycles.length) {
+        const c = cycles[ci];
+        const ph = Math.min(1, Math.max(0, (t - c.start) / c.iti));
+        raised = 0.5 * (1 - Math.cos(2 * Math.PI * ph));
+        amp = c.amp;
+      } else if (task === "pronation") raised = 0.5;
+      const pts3 = task === "openclose" ? curl(local, Math.min(1, amp * raised)) : rotate(local, amp * PRONATION_RANGE_RAD * (raised - 0.5));
+      landmarks = pts3.map(([x, y, z], j) => ({
+        x: r5(ox + mirror * x * s + nz[j * 3]),
+        y: r5(oy + y * s + nz[j * 3 + 1]),
+        z: r5(z * s + nz[j * 3 + 2]),
+      }));
+    } else {
+      const thumbTip: [number, number] = [CONTACT[0] - (aperture / 2) * TAP_DIR[0], CONTACT[1] - (aperture / 2) * TAP_DIR[1]];
+      const indexTip: [number, number] = [CONTACT[0] + (aperture / 2) * TAP_DIR[0], CONTACT[1] + (aperture / 2) * TAP_DIR[1]];
+      local[4] = thumbTip;
+      local[3] = [(local[2][0] + thumbTip[0]) / 2, (local[2][1] + thumbTip[1]) / 2];
+      local[8] = indexTip;
+      const mcp = local[5];
+      local[6] = [mcp[0] + 0.45 * (indexTip[0] - mcp[0]), mcp[1] + 0.45 * (indexTip[1] - mcp[1])];
+      local[7] = [mcp[0] + 0.75 * (indexTip[0] - mcp[0]), mcp[1] + 0.75 * (indexTip[1] - mcp[1])];
+      landmarks = local.map(([x, y], j) => ({
+        x: r5(ox + mirror * x * s + nz[j * 3]),
+        y: r5(oy + y * s + nz[j * 3 + 1]),
+        z: r5(-0.02 * Math.hypot(x, y) * s + nz[j * 3 + 2]),
+      }));
+    }
     frames.push({ t: r5(t), hand: { landmarks, handedness: hand === "left" ? "Left" : "Right", score: 0.95 } });
   }
 

@@ -1,6 +1,7 @@
 import type { Frame, Quality, Recording } from "./types";
 import { FRAME_WIDTH_PX, handScale, sortedFrames } from "./signal";
 import { tapAnalysis } from "./tap";
+import { openCloseAnalysis, pronationAnalysis } from "./movement";
 
 export const QUALITY = { minFps: 20, minCoverage: 0.9, minScalePx: 40, maxScalePx: 400, minEvents: 3 } as const;
 
@@ -12,16 +13,23 @@ export function measuredFps(frames: readonly Frame[]): number {
   return span > 0 ? ((frames.length - 1) * 1000) / span : 0;
 }
 
+function tooFewReason(task: Recording["task"], events: number): string {
+  if (task === "openclose")
+    return `Too few hand movements were found (${events}). Open and close your hand fully, as big and fast as you can.`;
+  if (task === "pronation")
+    return `Too few hand turns were found (${events}). Turn your palm up and down, as big and fast as you can.`;
+  return `Too few taps were found (${events}). Tap your thumb and index finger together, as big and fast as you can.`;
+}
+
 /**
  * Recording quality. `events` is the number of detected events (taps). When omitted it is
- * computed with tapAnalysis for task "tap"; pass null (or use a non-tap task) to skip the event rule.
+ * computed with the cycle pipeline for tap, openclose and pronation; pass null (or use a tremor task) to skip the event rule.
  */
 export function computeQuality(rec: Recording, events?: number | null): Quality {
   const frames = sortedFrames(rec.frames ?? []);
   if (events === undefined) {
-    events = rec.task === "tap"
-      ? tapAnalysis(frames, handScale(frames), frames.length > 1 ? frames[frames.length - 1].t - frames[0].t : 0).features.tapCount
-      : null;
+    const fn = rec.task === "tap" ? tapAnalysis : rec.task === "openclose" ? openCloseAnalysis : rec.task === "pronation" ? pronationAnalysis : null;
+    events = fn ? fn(frames, handScale(frames), frames.length > 1 ? frames[frames.length - 1].t - frames[0].t : 0).features.tapCount : null;
   }
   const fps = measuredFps(frames);
   const withHand = frames.filter((f) => f.hand && f.hand.landmarks.length >= 21).length;
@@ -38,8 +46,7 @@ export function computeQuality(rec: Recording, events?: number | null): Quality 
       reasons.push("Your hand looks too small. Move a little closer to the camera.");
     if (withHand > 0 && handScalePx > QUALITY.maxScalePx)
       reasons.push("Your hand looks too big. Move a little further from the camera.");
-    if (events !== null && events < QUALITY.minEvents)
-      reasons.push(`Too few taps were found (${events}). Tap your thumb and index finger together, as big and fast as you can.`);
+    if (events !== null && events < QUALITY.minEvents) reasons.push(tooFewReason(rec.task, events));
   }
   return { fps: round(fps, 2), coverage: round(coverage, 4), handScalePx: round(handScalePx, 1), ok: reasons.length === 0, reasons };
 }
