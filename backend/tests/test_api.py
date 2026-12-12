@@ -13,9 +13,9 @@ def test_create_and_get_patient(client):
     assert r.status_code == 201
     p = r.json()
     assert p["display_name"] == "A" and p["condition"] == "HD" and p["language"] == "es"
-    assert p["synthetic"] is False and "created_at" in p and isinstance(p["id"], int)
+    assert p["synthetic"] is False and "created_at" in p and isinstance(p["id"], str) and len(p["id"]) == 32
     assert client.get(f"/api/patients/{p['id']}").json()["id"] == p["id"]
-    assert any(x["id"] == p["id"] for x in client.get("/api/patients").json())
+    assert client.get("/api/patients").status_code == 404  # list hidden without ADMIN_KEY (review R5)
 
 
 def test_patient_defaults_and_bad_condition(client):

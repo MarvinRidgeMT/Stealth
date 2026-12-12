@@ -60,7 +60,9 @@ Self-test (no camera): `python scripts/validation/test_slowmo_compare.py` -> `SL
    2 groups (left, right of the same day), which is the minimum; the pooled numbers over all teammates are on
    `GET /api/validation` -> `test_retest`, and those are the ones to quote.
 4. ICC near 1 = stable measure. MDC95 = the smallest change that is more than take-to-take noise; the change
-   detector uses it in place of the built-in placeholder once retest data exists.
+   detector uses it in place of the built-in placeholder once that patient has their own retest data (other
+   patients' retest sessions are never pooled into a patient's flags). Patient ids are random 32-character
+   strings: copy it from the app URL (`/patients/<id>`) or from the `POST /api/patients` response.
 
 Do not change or round the numbers by hand: copy them from the script output into the Devpost "Numbers and sources"
 table.

@@ -5,8 +5,8 @@ sessions for one patient. Each file is analyzed with the app's exact tap math (b
 only the features/series are sent, like the app does. recorded_at comes from the timestamp in the exported file
 name (motorprint-tap-<hand>-<ISO time>.json), else the file's modified time.
 
-  python scripts/validation/upload_retest.py --api http://localhost:8000 --patient 3 --recordings ~/retest/anish
-  python scripts/validation/retest_summary.py --api http://localhost:8000 --patient 3
+  python scripts/validation/upload_retest.py --api http://localhost:8000 --patient <patient-id> --recordings ~/retest/anish
+  python scripts/validation/retest_summary.py --api http://localhost:8000 --patient <patient-id>
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def recorded_at(p: Path) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--api", default="http://localhost:8000")
-    ap.add_argument("--patient", type=int, required=True)
+    ap.add_argument("--patient", type=str, required=True)
     ap.add_argument("--recordings", type=Path, required=True)
     a = ap.parse_args(argv)
     files = sorted(a.recordings.glob("*.json"))

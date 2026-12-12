@@ -34,8 +34,9 @@ def test_seed_sessions_and_doses(client):
 
 def test_seed_is_deterministic(client):
     a = client.post("/api/demo/seed").json()["patient_id"]
-    b = client.post("/api/demo/seed").json()["patient_id"]
     fa = [s["analyses"][0]["features"] for s in client.get(f"/api/patients/{a}/sessions").json()]
+    b = client.post("/api/demo/seed?fresh=1").json()["patient_id"]  # rebuilt from scratch
+    assert b != a
     fb = [s["analyses"][0]["features"] for s in client.get(f"/api/patients/{b}/sessions").json()]
     assert fa == fb
 

@@ -111,7 +111,7 @@ def build_pdf(patient, summary: dict, dr: dict, report: dict) -> bytes:
         story += [t, Spacer(1, 6)]
     story.append(Paragraph("MotorPrint movement report", styles["Title"]))
     gen = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    story.append(Paragraph(f"<b>Patient:</b> {escape(patient.display_name)} &nbsp; <b>ID:</b> {patient.id} &nbsp; "
+    story.append(Paragraph(f"<b>Patient:</b> {escape(patient.display_name)} &nbsp; <b>Ref:</b> {str(patient.id)[:8]} &nbsp; "
                            f"<b>Generated:</b> {gen}", body))
     story.append(Paragraph(f"<b>{report['verified_count']} of {report['total_claims']} claims verified</b> "
                            f"against the measured data ({report['generated_by']}).", body))

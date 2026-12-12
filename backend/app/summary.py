@@ -6,8 +6,12 @@ Reliability (MDC):
     ICC(3,1) comes from test-retest sessions (kind="retest"), grouped by patient + hand + calendar day
     (each group = one "subject", repeated trials = "raters"; k = smallest group size >= 2).
     Source order: this patient's own retest data (>= 2 groups) -> mdc_source "test_retest";
-    else all retest data in the database (>= 2 groups) -> "test_retest_pooled";
+    else an explicitly curated retest_pool (>= 2 groups) -> "test_retest_pooled" (the API passes none: pooling
+    other patients' data let any client change everyone's MDC95, review R6);
     else conservative literature-style placeholder SEMs -> "placeholder".
+Quality gate: tap analyses with quality.ok == false (hand out of view, low fps, "Start anyway") are stored and
+    listed but never used for baseline, latest, trend, index, dose-response or the report. A session whose tap
+    analyses all failed is skipped entirely. summary.excluded_quality = {sessions, analyses} counts them.
 Personal z-score: z_f = (x_f - baseline_mean_f) / scale_f, scale_f = max(baseline SD_f, SEM_f)
     (3 baseline sessions give an unstable SD, so it is floored at measurement error).
 Motor index (higher = better movement; 0 = personal baseline), per session:
@@ -64,10 +68,18 @@ MIN_SUSTAINED_CHECKS = 3
 ON_WINDOW_H = (1.0, 3.0)  # hours after the most recent prior dose treated as the matched (ON) phase
 
 
+def _usable(a: dict) -> bool:
+    return (a.get("quality") or {}).get("ok") is not False
+
+
+def _failed_taps(session) -> int:
+    return sum(1 for a in session.analyses or [] if a.get("task") == "tap" and not _usable(a))
+
+
 def _tap_by_hand(session) -> dict[str, dict]:
     out: dict[str, list[dict]] = {}
     for a in session.analyses or []:
-        if a.get("task") == "tap":
+        if a.get("task") == "tap" and _usable(a):
             out.setdefault(a.get("hand") or "unspecified", []).append(a["features"])
     return {h: {f: sum(x[f] for x in fs) / len(fs) for f in FEATURES} for h, fs in out.items()}
 
@@ -151,9 +163,13 @@ def _dose_matching(regular, doses):
 
 def build_summary(sessions, retest_pool=None, doses=None) -> dict:
     """sessions: ORM Session objects for one patient (any order).
-    retest_pool: retest sessions from all patients (optional), used when this patient has too few.
+    retest_pool: curated retest sessions (optional), used when this patient has too few. The API passes none.
     doses: this patient's dose times (datetimes); enables dose-phase matching of change flags."""
     ordered = sorted(sessions, key=lambda s: s.recorded_at)
+    failed = {s.id: _failed_taps(s) for s in ordered}
+    excluded_quality = {"sessions": sum(1 for n in failed.values() if n), "analyses": sum(failed.values())}
+    # a session whose tap analyses all failed the quality gate contributes nothing (not even a baseline slot)
+    ordered = [s for s in ordered if not (failed[s.id] and not _tap_by_hand(s))]
     retest = [s for s in ordered if s.kind == "retest"]
     regular = [s for s in ordered if s.kind != "retest"]
     compare, full, hours, dose_matching = _dose_matching(regular, doses or [])
@@ -236,7 +252,8 @@ def build_summary(sessions, retest_pool=None, doses=None) -> dict:
             })
     out = {"baseline": baseline, "baseline_sd": baseline_sd, "mdc": mdc, "mdc_source": mdc_source, "sem": sem,
            "latest": latest, "changes": changes, "index_series": index_series, "index_mdc": index_mdc,
-           "index_formula": INDEX_FORMULA, "dose_matching": dose_matching, "disclaimer": DISCLAIMER}
+           "index_formula": INDEX_FORMULA, "dose_matching": dose_matching, "excluded_quality": excluded_quality,
+           "disclaimer": DISCLAIMER}
     if rel:
         out["icc"] = {f: rel[f]["icc"] for f in FEATURES}
         out["reliability"] = rel

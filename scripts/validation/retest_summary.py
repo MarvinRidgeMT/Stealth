@@ -5,8 +5,8 @@ own reliability() (backend/app/summary.py), so the numbers match what the change
 Trials are grouped by hand + day; ICC needs >= 2 groups with >= 2 trials each
 (protocol: 5 takes per hand -> left and right of the same day are 2 groups).
 
-  python scripts/validation/retest_summary.py --api http://localhost:8000 --patient 3
-  python scripts/validation/retest_summary.py --api https://<backend>.onrender.com --patient 3 --json
+  python scripts/validation/retest_summary.py --api http://localhost:8000 --patient <patient-id>
+  python scripts/validation/retest_summary.py --api https://<backend>.onrender.com --patient <patient-id> --json
   python scripts/validation/retest_summary.py --sessions-file sessions.json   # saved GET .../sessions output
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ from app.summary import FEATURES, reliability  # noqa: E402
 UNITS = {"rateHz": "Hz", "meanAmplitude": "hand scales", "amplitudeCV": "", "decrementRatio": "", "itiCV": ""}
 
 
-def fetch_sessions(api: str, patient: int) -> list[dict]:
+def fetch_sessions(api: str, patient: str) -> list[dict]:
     url = f"{api.rstrip('/')}/api/patients/{patient}/sessions"
     with urllib.request.urlopen(url, timeout=30) as r:  # noqa: S310 (user-supplied API base)
         return json.loads(r.read())
@@ -49,7 +49,7 @@ def summarize(sessions: list[dict]) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--api", default="http://localhost:8000")
-    ap.add_argument("--patient", type=int)
+    ap.add_argument("--patient", type=str)
     ap.add_argument("--sessions-file", type=Path)
     ap.add_argument("--json", action="store_true", help="print JSON instead of a table")
     a = ap.parse_args(argv)

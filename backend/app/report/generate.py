@@ -2,6 +2,8 @@
 
 build_context(patient, summary, dose_response) -> the JSON the verifier (and the LLM) see. It holds no name.
 build_report(ctx, llm=None):
+  - Only POST /report/regenerate calls build_report (the LLM path); GET /report and report.pdf use
+    cached_or_template(ctx), which never calls the LLM (review R11).
   - llm: callable(prompt:str) -> str. Defaults to Claude when ANTHROPIC_API_KEY is set and the `anthropic`
     package is installed. The model gets ONLY the context JSON and must return JSON claims tagged with a
     feature path. Claims are verified; on any failure we regenerate with the failure reasons (max 2 retries),
@@ -95,8 +97,8 @@ def template_claims(ctx: dict) -> list[dict]:
             f"baseline.{h}.rateHz")
     matched = ctx.get("dose_matching", {}).get("method") == "on_window"
     if matched:
-        add("patient", "To be fair, changes are measured only between checks taken at a similar time after "
-                       "your medication.", "dose_matching.method")
+        add("patient", "To be fair, only checks taken at a similar time after your medication are compared.",
+            "dose_matching.method")
     for i, c in enumerate(changes):
         if c["hand"] == h and c["feature"] == "rateHz":
             if round(abs(c["delta"]), 1) == 0:
@@ -117,13 +119,13 @@ def template_claims(ctx: dict) -> list[dict]:
         add("patient", f"Near the end of a tapping test, your taps were {L['decrementRatio'] * 100:.0f}% "
                        f"as big as at the start.", f"latest.{h}.decrementRatio")
     if dr.get("time_to_on_h") is not None:
-        add("patient", f"After a dose, your movement usually gets better in about "
+        add("patient", f"After a dose, your movement usually picks up in about "
                        f"{dr['time_to_on_h'] * 60:.0f} minutes.", "dose_response.time_to_on_h")
     else:
-        add("patient", "There are not enough checks yet to show how your movement changes after a dose.",
+        add("patient", "There are not enough checks yet to show how your movement varies after a dose.",
             "dose_response.time_to_on_h")
     if dr.get("wearing_off_h") is not None:
-        add("patient", f"The improvement usually fades about {dr['wearing_off_h']:.1f} hours after a dose.",
+        add("patient", f"This effect usually fades about {dr['wearing_off_h']:.1f} hours after a dose.",
             "dose_response.wearing_off_h")
 
     # ---- clinician
@@ -143,7 +145,7 @@ def template_claims(ctx: dict) -> list[dict]:
     if "rateHz" in ctx.get("mdc", {}):
         add("clinician", f"MDC95 for tapping rate: {ctx['mdc']['rateHz']:.2f} Hz ({src}).", "mdc.rateHz")
     if matched:
-        add("clinician", "Change flags are dose-phase matched: baseline and follow-up checks are compared only "
+        add("clinician", "Flags are dose-phase matched: baseline and follow-up checks are compared only "
                          "within the same post-dose window (typical ON period).", "dose_matching.method")
         add("clinician", f"Matched window starts {ctx['dose_matching']['window_h'][0]:.1f} h after the most recent "
                          f"logged dose.", "dose_matching.window_h.0")
@@ -183,7 +185,10 @@ SYSTEM = (
     "one value in the JSON by a dotted path (e.g. latest.right.rateHz, changes.0.delta, "
     "dose_response.wearing_off_h); every number in the claim must be that value (rounded), percent only for "
     "ratios, minutes only for *_h values. Use faster/slower/higher/lower only for change values and match the "
-    "sign. Write numbers only for the referenced value (no counts of days, no other figures). Patient claims: "
+    "sign; better/worse/improved only for change values, matching the feature's polarity. Never mention a "
+    "disease, stage, symptom, progression or prognosis, and never mention dose amount or timing in advice form. "
+    "Write numbers as digits, never as words or multipliers (no 'twice', 'half'). "
+    "Write numbers only for the referenced value (no counts of days, no other figures). Patient claims: "
     "plain language, grade 6 reading level. Clinician claims: concise, technical. Return ONLY JSON: "
     '{"claims":[{"audience":"patient"|"clinician","text":"...","feature":"path"}]} with 5-8 claims per audience.'
 )
@@ -240,15 +245,29 @@ def render(ctx: dict, verified: list[dict], generated_by: str) -> dict:
     return out
 
 
-_CACHE: dict[str, dict] = {}
+_CACHE: dict[str, dict] = {}  # context hash -> last verified LLM report for exactly that data
+_CACHE_MAX = 512
+
+
+def _ctx_key(ctx: dict) -> str:
+    return hashlib.sha256(json.dumps(ctx, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def template_report(ctx: dict) -> dict:
+    return render(ctx, verify_all(ctx, template_claims(ctx)), "template")
+
+
+def cached_or_template(ctx: dict) -> dict:
+    """For GET routes: never calls the LLM. Returns the cached verified LLM report if the data is unchanged
+    since the last explicit regeneration, else the deterministic template report."""
+    return _CACHE.get(_ctx_key(ctx)) or template_report(ctx)
 
 
 def build_report(ctx: dict, llm=None) -> dict:
+    """Calls the LLM (explicit `llm`, else Claude when configured). Used only by POST /report/regenerate."""
     use_default = llm is None
     llm = llm or anthropic_llm()
-    key = hashlib.sha256(json.dumps(ctx, sort_keys=True, default=str).encode()).hexdigest()
-    if use_default and llm is not None and key in _CACHE:
-        return _CACHE[key]
+    key = _ctx_key(ctx)
     attempts = []
     if llm is not None:
         prompt = json.dumps(ctx, default=str)
@@ -262,13 +281,15 @@ def build_report(ctx: dict, llm=None) -> dict:
                 out = render(ctx, verified, "llm")
                 out["attempts"] = attempt + 1
                 if use_default:
+                    if len(_CACHE) >= _CACHE_MAX:
+                        _CACHE.pop(next(iter(_CACHE)))
                     _CACHE[key] = out
                 return out
             bad = [f"- {c['text']!r} ({c['feature']}): {c['reason']}" for c in verified if not c["verified"]]
             attempts.append(f"attempt {attempt + 1}: {len(bad)} unverified claims")
             prompt = (json.dumps(ctx, default=str) + "\n\nYour previous claims failed verification:\n"
                       + "\n".join(bad[:20] or ["- too few claims per audience"]) + "\nFix them and return JSON only.")
-    out = render(ctx, verify_all(ctx, template_claims(ctx)), "template")
+    out = template_report(ctx)
     if attempts:
         out["llm_attempts"] = attempts
     return out
