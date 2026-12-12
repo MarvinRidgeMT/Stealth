@@ -1,0 +1,37 @@
+# Render Blueprint for the MotorPrint FastAPI backend.
+# Render dashboard -> New -> Blueprint -> pick this repo. See deploy/CHECKLIST.md.
+#
+# Database choice: SQLite on a Render persistent disk (mounted at /var/data).
+#   Why: the backend already runs on SQLite with no extra driver (requirements.txt has no Postgres
+#   driver), data survives restarts and redeploys, and one small instance is plenty for a demo.
+#   Cost: persistent disks need a paid instance (plan: starter). For a $0 deploy, change plan to
+#   "free" and delete the disk block: it still works, but the free filesystem is wiped on every
+#   restart/spin-down (about 15 min idle), so re-run POST /api/demo/seed before the demo.
+#   Postgres option: see deploy/NOTES.md (needs a driver added to backend/requirements.txt first).
+services:
+  - type: web
+    name: motorprint-api
+    runtime: python
+    rootDir: backend
+    plan: starter
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: motorprint-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DATABASE_URL
+        value: sqlite:////var/data/motorprint.db
+      - key: FRONTEND_ORIGIN
+        # Your Vercel URL(s), comma-separated, no trailing slash. Set it in the dashboard after the
+        # frontend deploys, e.g. https://motorprint.vercel.app
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        # Optional. Without it the report uses the verified template writer.
+        sync: false

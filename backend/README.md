@@ -76,7 +76,7 @@ LOWESS NaNs on sparse check hours are dropped from the curve (previously a 500 v
 Seed ground truth (`app/seed.py` header): right-hand amplitude truly declines 30% over 14 days (~0.28 vs
 MDC95 0.22); right-hand rate and the whole left hand have no true trend (dose-cycle effects only). Every day
 has one two-hand check 1.25-2.75 h post-dose so the matched comparison is powered.
-`tests/test_seed_truth.py` checks recovery over 8 seeds; over 50 seeds: amplitude flagged 50/50, 0 false flags
+`tests/test_seed_truth.py` checks recovery over 8 seeds; over 50 seeds: amplitude flagged 49/50 (seeds 0-49; seed 17 misses: delta -0.198 vs MDC95 0.222), 0 false flags (re-measured 02:50 EST with scripts/validation/measure_numbers.py)
 (at a 20% decline, below MDC95, it is flagged 7/50, as expected).
 
 Report verifier (`app/report/verifier.py`): each claim names one dotted path in the report context; every

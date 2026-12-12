@@ -1,0 +1,39 @@
+# Fly.io config for the MotorPrint backend (alternative to render.yaml).
+# From the repo root (build context must be the repo root):
+#   fly launch --no-deploy --copy-config --config deploy/fly.toml --name <your-app-name>
+#   fly volumes create motorprint_data --size 1 --region iad --config deploy/fly.toml
+#   fly secrets set FRONTEND_ORIGIN=https://<your-vercel-app>.vercel.app --config deploy/fly.toml
+#   fly secrets set ANTHROPIC_API_KEY=... --config deploy/fly.toml      # optional
+#   fly deploy . --config deploy/fly.toml --dockerfile deploy/Dockerfile.backend
+app = "motorprint-api"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile.backend"
+
+[env]
+  PORT = "8000"
+  DATABASE_URL = "sqlite:////data/motorprint.db"
+
+[mounts]
+  source = "motorprint_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
