@@ -3,7 +3,9 @@ import { enqueueSession } from "./offlineQueue";
 import { newClientId, withClientId } from "./queueClaim";
 import { resolvePatient, type PatientDeps } from "./patientResolve";
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+// Empty = same origin: Next forwards /api/* to the backend (BACKEND_URL, see next.config.ts), so the browser
+// never makes a cross-origin call. Set NEXT_PUBLIC_API_URL only to call a backend directly.
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 const PATIENT_KEY = "motorprint.patientId";
 
 export class ApiError extends Error {

@@ -1,10 +1,22 @@
 # Context log (newest first)
 
-## 2026-12-12 04:30 EST - scheduled check (branch `scheduled-checks`)
-- **Tests (re-run on main @06c2712):** motor-core `npx vitest run` 70/70 pass; backend `pytest -q` 164/164 pass; frontend `npm ci && npm run build` succeeds (all routes incl. /test, /exam, /patients/[id]/report, /validation).
-- **Progress:** Tier 1-3 code is ahead of schedule (all built, reviewed, re-reviewed). **Behind:** 3 AM go/no-go (live tap count on a real webcam) still not run; it is past the gate. **At risk:** deploy (needs Anish's accounts), validation recordings, demo video. Note: the entry above is stamped 04:50 EST but was committed before this 04:30 check.
-- **Next action:** Anish runs the go/no-go at http://localhost:3000/test (3 x 10 s, within +/-1 tap) as soon as he wakes; everything else waits on it.
-- **Research:** published OFF->ON tapping changes are modest: speed ~+16%, frequency ~+13%, amplitude only ~+4% (n.s.), decrement nearly unchanged (Lange 2025, n=154). The demo seed's swings (rate +67%, amplitude +61%, decrement -86%) are 4-15x larger; consider shrinking them (needs re-running the 49/50 recovery check). Pitch upside: the seeded true change is in amplitude, the feature levodopa moves least. See `docs/research/levodopa-off-on-tapping-effect-sizes.md`.
+## 2026-12-12 07:30 EST - scheduled check (branch `scheduled-checks`)
+- **Tests (main @a35c81a):** motor-core `npx vitest run` 70/70 pass; backend `pytest -q` 166/166 pass; frontend `npm ci && npm run build` succeeds (9 routes).
+- **Progress:** Tier 1-3 built and reviewed (ahead). Live on Anish's Mac as of 06:40; first real webcam take counted 11 taps. **Behind:** go/no-go not closed (needs Anish's own tap count vs app, 3 takes, +/-1); AI report fix not yet confirmed on his machine. **At risk:** deploy (noon, needs accounts), validation recordings, demo video; feature freeze 12 PM, submit 4:30 PM.
+- **Next action:** Anish finishes the go/no-go (3 x 10 s at /test, count himself), then starts deploy per `deploy/CHECKLIST.md`.
+- **Research:** no new camera-based PD/HD motor-monitoring launch found for Dec 2026. Cleared rivals are phone-sensor (Neu Health tremor 510(k)) or wearables (Empatica/PKG CE MDR, NeuroRPM); video tools (VisionMD, arXiv tapping work) are research-only; HD work is research-only. Pitch: no install, no hardware, dose-timed, video stays on device; don't claim "first". See `docs/research/competitors-camera-motor-monitoring.md`.
+
+## 2026-12-12 06:40 EST - live on Anish's Mac; AI report path fixed
+- **Verified on Anish's Mac (built-in browser + his terminals):** backend + frontend running; /api proxy works; demo dashboard shows the one seeded change (right-hand tap size) with the dose-matching note; report 25/25 verified; first real webcam take exported (30 fps, 92% hand coverage, quality ok, 11 taps counted at 1.4/s, irregular) - waiting for Anish's own count for the go/no-go.
+- **Bug 1 fixed:** "Regenerate with AI" fell back to the template: all 3 Claude replies failed `JSONDecodeError`. Now uses forced tool use (`submit_claims` tool with a JSON schema), tolerant parsing (code fences/prose), and logs a short excerpt of a bad reply. +2 tests (166 backend).
+- **Bug 2 fixed:** 3 LLM attempts took ~44 s and the Next /api proxy cut the request (500). `experimental.proxyTimeout = 150 s`; verified a 45 s backend reply passes through the proxy.
+- **Anish:** `git pull`, restart backend (with a NEW key, the old one was exposed in chat) and `npm run dev`; press "Regenerate with AI" once.
+
+## 2026-12-12 06:15 EST - frontend proxies /api to the backend (same origin)
+- **Why:** on Anish's Mac the app on :3000 could not call the backend on :8000 from the Claude desktop browser pane (ERR_BLOCKED_BY_CLIENT on the cross-origin call). Backend itself verified on his machine: health, seed, summary (only right-hand amplitude flagged), dose-response 0.5/3.8 h, report 25/25, PDF, validation.
+- **Change:** `next.config.ts` rewrites `/api/*` to `BACKEND_URL` (default http://localhost:8000); `API_BASE` defaults to same origin; SW caches only same-origin `/api/validation`, never other `/api/*`. `.env.example`, README, `deploy/vercel.md` + `CHECKLIST.md` now use `BACKEND_URL` (no CORS needed on Vercel).
+- **Verified:** build, lint, 31 frontend tests, all 3 static oracles; proxy smoke (backend :8091 + `next start` :3091): health, seed, report 25/25, PDF, Retry-After all through the frontend origin; `bash e2e/run.sh` E2E_SMOKE_OK.
+- **Anish:** `git pull`, in `frontend/` delete `.env.local` and `cp .env.example .env.local`, restart `npm run dev`. AI report path not yet confirmed on his machine (regenerate calls were interrupted).
 
 ## 2026-12-12 04:50 EST - build complete pending human steps; WAKE-UP CHECKLIST
 - **State:** all planned Tier 1-3 features built, independently reviewed (19 findings), fixed, re-reviewed (5 new issues), fixed again. Lead re-ran every gate: 45 of 46 met. The 1 unmet is the webcam go/no-go, which needs Anish.
@@ -18,6 +30,12 @@
   5. Deploy at ~noon: `deploy/CHECKLIST.md` (Render blueprint `render.yaml` + Vercel with root `frontend`, include files outside root). Needs your accounts.
   6. Validation recordings: `scripts/validation/README.md` (240 fps slow-mo vs webcam, 5x test-retest per person), then fill the TO FILL rows in `docs/submission/devpost.md`.
   7. Video: `docs/submission/demo-script.md` (3:00). Submit by 4:30 PM.
+
+## 2026-12-12 04:30 EST - scheduled check (branch `scheduled-checks`)
+- **Tests (re-run on main @06c2712):** motor-core `npx vitest run` 70/70 pass; backend `pytest -q` 164/164 pass; frontend `npm ci && npm run build` succeeds (all routes incl. /test, /exam, /patients/[id]/report, /validation).
+- **Progress:** Tier 1-3 code is ahead of schedule (all built, reviewed, re-reviewed). **Behind:** 3 AM go/no-go (live tap count on a real webcam) still not run; it is past the gate. **At risk:** deploy (needs Anish's accounts), validation recordings, demo video. Note: the entry above is stamped 04:50 EST but was committed before this 04:30 check.
+- **Next action:** Anish runs the go/no-go at http://localhost:3000/test (3 x 10 s, within +/-1 tap) as soon as he wakes; everything else waits on it.
+- **Research:** published OFF->ON tapping changes are modest: speed ~+16%, frequency ~+13%, amplitude only ~+4% (n.s.), decrement nearly unchanged (Lange 2025, n=154). The demo seed's swings (rate +67%, amplitude +61%, decrement -86%) are 4-15x larger; consider shrinking them (needs re-running the 49/50 recovery check). Pitch upside: the seeded true change is in amplitude, the feature levodopa moves least. See `docs/research/levodopa-off-on-tapping-effect-sizes.md`.
 
 ## 2026-12-12 03:55 EST - review fixes landed; integration green; re-review + e2e smoke running
 - **Committed + verified (lead re-ran gates):** backend fixes (113 tests: random 32-hex patient ids, no public list, synthetic patient read-only, seed reuse, quality-failed takes excluded, NaN/1 MB/field caps, hardened verifier, LLM only via POST .../report/regenerate with 429 + Retry-After exposed) and frontend fixes (30 unit tests; /exam Start waits for camera — lead re-ran the fake-camera browser test; stale/synthetic id recovery; full ES/HI incl. disclaimer; offline de-dup; handedness from the selected hand; axe 0 violations on main pages; SW caches no patient data).
@@ -45,12 +63,6 @@
 - **Running:** frontend Tier 2+3 (full multi-task exam with voice, EN/ES/HI speech, dose log, dashboard flags, dose-response chart, verified report page, PWA/offline); backend dose-matching fix.
 - **Benchmark:** 30/60 fps exact; 15 fps undercounts fast tapping (MAE 5.3 at 15 fps) -> app requires >= 20 fps.
 - **When Anish wakes up (needs him):** (1) `git pull`, follow README "Run it locally", open http://localhost:3000/test, do 3 takes of 10 s tapping while counting taps yourself; app count within +/-1 = go. (2) Optional: set `ANTHROPIC_API_KEY` in backend env for LLM-written report claims (template works without it). (3) Decide deploy accounts (Vercel + Render/Fly). (4) Record 240 fps slow-mo + test-retest takes for validation.
-
-## 2026-12-12 01:30 EST - scheduled check (branch `scheduled-checks`)
-- **Tests:** motor-core `npx vitest run` 26/26 pass; backend `pytest -q` 33/33 pass (MotorPrint backend). `frontend/` not on main yet, so no build run.
-- **Progress:** Tier 1 motor-core + backend on track (verified, committed). Frontend Tier 1 still uncommitted = **at risk for the 3 AM go/no-go** (needs the `/test` page with live TapStream + a real webcam). Tier 2/3 agents running; nothing committed yet, on track for 11 AM if frontend lands by ~3.
-- **Next action:** land the frontend `/test` page (camera + live tap count) and have Anish run it on a laptop before 3 AM.
-- **Research:** MediaPipe tapping accuracy - timing features are reliable (frequency ICC 0.80), amplitude is not (CCC 0.49); speed/low fps is the main failure. Fixes: request 60 fps, reject sessions with effective fps < 25, angle/hand-size-normalised amplitude, hand-presence gate. See `docs/research/mediapipe-tapping-accuracy.md`.
 
 ## 2026-12-12 01:25 EST - motor-core + backend verified and committed; Tier 2/3 agents running
 - **User:** asleep since 01:14; asked lead to keep going on autopilot and cover everything.

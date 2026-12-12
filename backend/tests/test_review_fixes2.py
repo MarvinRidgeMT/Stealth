@@ -199,3 +199,29 @@ def test_old_database_gets_new_columns(tmp_path):
     assert any(i["name"] == "uq_sessions_patient_client" and i["unique"] for i in insp.get_indexes("sessions"))
     with eng.connect() as c:
         assert c.exec_driver_sql("SELECT validation_cohort FROM patients").scalar() in (0, False)
+
+
+def test_llm_reply_in_code_fence_or_prose_is_parsed():
+    from app.report.generate import _parse
+    body = '{"claims":[{"audience":"patient","text":"x","feature":"latest.right.rateHz"}]}'
+    for raw in (body, "```json\n" + body + "\n```", "Here are the claims:\n" + body + "\nDone."):
+        assert _parse(raw)[0]["feature"] == "latest.right.rateHz"
+
+
+def test_llm_uses_forced_tool_call(monkeypatch):
+    import types, sys
+    from app.report import generate
+    seen = {}
+
+    class FakeMessages:
+        def create(self, **kw):
+            seen.update(kw)
+            block = types.SimpleNamespace(type="tool_use", input={"claims": [{"audience": "patient", "text": "t", "feature": "f"}]})
+            return types.SimpleNamespace(content=[block])
+
+    fake = types.SimpleNamespace(Anthropic=lambda **kw: types.SimpleNamespace(messages=FakeMessages()))
+    monkeypatch.setitem(sys.modules, "anthropic", fake)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    out = generate.anthropic_llm()("{}")
+    assert seen["tool_choice"] == {"type": "tool", "name": "submit_claims"}
+    assert generate._parse(out)[0]["audience"] == "patient"

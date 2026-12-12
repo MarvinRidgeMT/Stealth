@@ -23,12 +23,12 @@ About 30-45 minutes. Do the steps in order. Backend first, because the frontend 
 
 ## 2. Frontend on Vercel (10 min)
 - [ ] Follow `deploy/vercel.md`: Root Directory `frontend`, **"Include files outside the root directory" ON**.
-- [ ] Env var `NEXT_PUBLIC_API_URL` = the API URL from step 1 (https, no trailing slash). Deploy.
+- [ ] Env var `BACKEND_URL` = the API URL from step 1 (https, no trailing slash). The app forwards `/api/*` to it, so no CORS setup is needed. Deploy.
 - [ ] Copy the Vercel production URL, e.g. `https://motorprint.vercel.app`.
 
 ## 3. Connect them (3 min)
 - [ ] Render -> motorprint-api -> Environment -> `FRONTEND_ORIGIN` = the Vercel URL (no trailing slash) -> Save (it redeploys).
-- [ ] If you changed `NEXT_PUBLIC_API_URL` after the first Vercel build: Vercel -> Redeploy.
+- [ ] If you changed `BACKEND_URL` after the first Vercel build: Vercel -> Redeploy.
 
 ## 4. Smoke test the live site (10 min). Use a phone AND a laptop.
 Camera and microphone only work on HTTPS (or localhost). Vercel is HTTPS, so phones work.
@@ -59,7 +59,7 @@ Camera and microphone only work on HTTPS (or localhost). Vercel is HTTPS, so pho
 | --- | --- |
 | Vercel build: `Module not found: @motorprint/core` | "Include files outside the root directory" is off, or Root Directory is not `frontend`. |
 | Browser console: CORS error | `FRONTEND_ORIGIN` on the backend must equal the page origin exactly (https, no slash). |
-| Browser: "Mixed content" | `NEXT_PUBLIC_API_URL` is http; use the https API URL and redeploy Vercel. |
+| Browser: "Couldn't reach the MotorPrint server" | `BACKEND_URL` is wrong or the API is asleep; open `<frontend>/api/health`, fix the variable and redeploy Vercel. |
 | Camera does not start | Page is not HTTPS, or the browser permission was denied (site settings -> camera -> allow). |
 | First API call takes 30-60 s | Instance was asleep (free plan / auto-stop). Hit `/api/health` first. |
 | Demo patient gone | Free plan wiped the disk; `POST /api/demo/seed` again. |
