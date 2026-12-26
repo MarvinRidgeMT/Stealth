@@ -353,7 +353,7 @@ export function TapExam() {
       {phase === "intro" || phase === "starting" || (phase === "error" && !streamRef.current) ? (
         <section aria-labelledby="setup-title" className="grid gap-6 rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7 md:grid-cols-[1.2fr_1fr]">
           <div className="flex flex-col gap-4">
-            <h2 id="setup-title" className="text-2xl font-extrabold">{t("test.before")}</h2>
+            <h2 id="setup-title" className="text-2xl font-normal">{t("test.before")}</h2>
             <ul className="flex list-disc flex-col gap-2 pl-5 text-slate">
               <li>{t("test.tip1")}</li>
               <li>{t("test.tip2")}</li>
@@ -404,7 +404,7 @@ export function TapExam() {
             {phase === "countdown" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-panel/70 p-6 text-center text-white">
                 <p className="max-w-md text-xl font-bold sm:text-2xl">{t("task.tap.say")}</p>
-                <p className="font-mono text-9xl font-extrabold text-signal" aria-hidden="true">
+                <p className="font-display text-9xl font-normal tracking-tight text-signal" aria-hidden="true">
                   {countdown}
                 </p>
               </div>
@@ -428,7 +428,7 @@ export function TapExam() {
               <div>
                 <p className="text-[0.95rem] text-white/80">{t("test.tapsCounted")}</p>
                 {/* Not a live region: it changes several times a second. A throttled summary is announced instead. */}
-                <p aria-live="off" className="font-mono text-8xl font-extrabold leading-[0.85] text-signal sm:text-9xl">
+                <p aria-live="off" className="font-display text-8xl font-normal tracking-tight leading-none text-signal sm:text-9xl">
                   <span key={tapCount} className={`inline-block ${tapCount ? "count-pop" : ""}`}>
                     {tapCount}
                   </span>
@@ -439,7 +439,7 @@ export function TapExam() {
               </div>
               <div className="text-right">
                 <p className="text-[0.95rem] text-white/80">{recordingNow ? t("exam.secondsLeft") : t("test.length")}</p>
-                <p className="font-mono text-5xl font-extrabold leading-none">{recordingNow ? secondsLeft : durationS}</p>
+                <p className="font-display text-5xl font-normal tracking-tight leading-none">{recordingNow ? secondsLeft : durationS}</p>
               </div>
             </div>
             <canvas ref={traceRef} aria-hidden="true" className="h-28 w-full rounded-lg" />
@@ -580,7 +580,7 @@ function FramingGuide({ ok, active }: { ok: boolean; active: boolean }) {
         height="220"
         rx="28"
         fill="none"
-        stroke={ok ? "#ffd233" : "#ffffff"}
+        stroke={ok ? "#ff9a5c" : "#ffffff"}
         strokeOpacity={ok ? 0.95 : 0.7}
         strokeWidth="3"
         strokeDasharray={ok ? "0" : "10 8"}

@@ -1,5 +1,6 @@
 "use client";
 import type { Analysis, TapFeatures } from "@motorprint/core";
+import { MovementPrint } from "@/components/day/MovementPrint";
 import { Disclaimer } from "@/components/Disclaimer";
 import { fmt, tapFeatures } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -11,7 +12,7 @@ function Measure({ label, value, note }: { label: string; value: string; note: s
   return (
     <div className="flex flex-col gap-1 border-t-2 border-ink pt-3">
       <dt className="text-[0.95rem] text-slate">{label}</dt>
-      <dd className="font-mono text-5xl font-extrabold text-ink">{value}</dd>
+      <dd className="font-display text-5xl font-normal tracking-tight text-ink">{value}</dd>
       <dd className="text-[0.95rem] text-slate">{note}</dd>
     </div>
   );
@@ -59,9 +60,9 @@ export function SeriesSketch({ analysis }: { analysis: Analysis }) {
     <figure className="border-t border-white/35 pt-3">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={tr("result.sketchLabel", { n: analysis.events.length })}>
         {analysis.events.map((e, i) => (
-          <line key={i} x1={X(e.t)} x2={X(e.t)} y1={2} y2={H - 2} stroke="#ffd233" strokeOpacity="0.35" />
+          <line key={i} x1={X(e.t)} x2={X(e.t)} y1={2} y2={H - 2} stroke="#ff9a5c" strokeOpacity="0.35" />
         ))}
-        <path d={`M${d}`} fill="none" stroke="#ffd233" strokeWidth="2" strokeLinejoin="round" />
+        <path d={`M${d}`} fill="none" stroke="#ff9a5c" strokeWidth="2" strokeLinejoin="round" />
       </svg>
       <figcaption className="mt-1 text-sm text-white/75">{tr("result.sketchCaption")}</figcaption>
     </figure>
@@ -87,20 +88,33 @@ export function ResultCard({
     <section aria-labelledby="result-title" className="flex flex-col gap-7">
       <div className="bleed on-panel flex flex-col gap-6 bg-panel py-8 text-white">
       <div className="flex flex-col gap-1">
-        <h2 id="result-title" tabIndex={-1} className="text-4xl font-extrabold sm:text-5xl">
+        <h2 id="result-title" tabIndex={-1} className="text-4xl font-normal sm:text-5xl">
           {t("result.title", { hand: handLabel })}
         </h2>
         <p className="text-lg">{t("result.notScore")}</p>
       </div>
-      <div className="grid items-end gap-x-12 gap-y-4 md:grid-cols-[auto_1fr]">
+      <div className="grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
         {f ? (
           <p>
             <span className="block text-lg font-semibold">{t("result.taps")}</span>
-            <span className="block font-mono text-9xl font-extrabold leading-[0.85] text-signal">{f.tapCount}</span>
+            <span className="block font-display text-9xl font-normal tracking-tight leading-none text-signal">{f.tapCount}</span>
             <span className="mt-2 block">{t("result.tapsNote", { rate: fmt.num(f.rateHz) })}</span>
           </p>
         ) : null}
         <SeriesSketch analysis={analysis} />
+        </div>
+        {analysis.events.length ? (
+          <figure className="order-first lg:order-none">
+            <MovementPrint
+              taps={analysis.events}
+              durationMs={Math.max(10_000, Math.ceil((analysis.series.t.at(-1) ?? 0) / 10_000 - 0.05) * 10_000)}
+              label={t("print.label", { n: analysis.events.length })}
+              className="mx-auto h-auto w-full max-w-[24rem] text-signal"
+            />
+            <figcaption className="mt-3 text-base">{t("print.how")}</figcaption>
+          </figure>
+        ) : null}
       </div>
       </div>
 

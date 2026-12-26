@@ -22,7 +22,7 @@ export function Glance({ summary, dr, checks }: { summary: Summary | null; dr: D
         {items.map(([label, value]) => (
           <div key={label}>
             <dt className="text-base">{label}</dt>
-            <dd className={`text-2xl font-extrabold leading-tight ${label === items[0][0] ? "text-signal" : ""}`}>{value}</dd>
+            <dd className={`font-display text-3xl leading-tight ${label === items[0][0] ? "text-signal" : ""}`}>{value}</dd>
           </div>
         ))}
       </dl>

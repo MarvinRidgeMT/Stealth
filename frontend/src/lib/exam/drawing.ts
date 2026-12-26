@@ -1,8 +1,7 @@
 import type { Pt } from "@motorprint/core";
 import { HAND_EDGES } from "./handTracker";
 
-const SIGNAL = "#ffd233";
-const PANEL = "#1b39c9";
+const SIGNAL = "#ff9a5c";
 
 /** Draws the hand skeleton on the overlay canvas (same pixel size as the video). */
 export function drawHand(canvas: HTMLCanvasElement, lm: Pt[] | null, ok: boolean) {
@@ -62,8 +61,7 @@ export function drawTrace(canvas: HTMLCanvasElement, points: TracePoint[], taps:
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { w, h, dpr } = fitCanvas(canvas);
-  ctx.fillStyle = PANEL;
-  ctx.fillRect(0, 0, w, h);
+  ctx.clearRect(0, 0, w, h);
   const pad = 8 * dpr;
   const t0 = now - windowMs;
   let max = 1.2;

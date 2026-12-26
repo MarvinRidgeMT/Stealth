@@ -428,7 +428,7 @@ export function FullExam() {
       {phase === "setup" || phase === "starting" ? (
         <Card labelledBy="setup-title" className="grid gap-6 md:grid-cols-[1.2fr_1fr]">
           <div className="flex flex-col gap-4">
-            <h2 id="setup-title" className="text-2xl font-extrabold">
+            <h2 id="setup-title" className="text-2xl font-normal">
               {t("exam.hands")}
             </h2>
             <fieldset className="flex flex-col gap-2">
@@ -461,7 +461,7 @@ export function FullExam() {
             </ol>
           </div>
           <div className="flex flex-col justify-between gap-4">
-            <MovementDemo task="openclose" hand={choice === "left" ? "left" : "right"} />
+            <MovementDemo task="tap" hand={choice === "left" ? "left" : "right"} />
             {shownProblem ? (
               <Alert title={shownProblem.title} action={<Button onClick={startCamera}>{t("common.tryAgain")}</Button>}>
                 {shownProblem.help}
@@ -482,7 +482,7 @@ export function FullExam() {
       {phase !== "setup" && phase !== "starting" && step ? (
         <div className="flex flex-col gap-2">
           <p className="font-semibold text-slate">{t("exam.step", { n: stepIdx + 1, total: steps.length })}</p>
-          <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">
+          <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-normal sm:text-3xl">
             {stepTitle}
           </h2>
           <p className="max-w-2xl text-lg">{stepSay}</p>
@@ -550,7 +550,7 @@ export function FullExam() {
               <p className="font-mono text-6xl font-medium leading-none text-signal">pa-ta-ka</p>
               <div className="text-right">
                 <p className="text-[0.95rem] text-white/80">{t("exam.secondsLeft")}</p>
-                <p className="font-mono text-5xl font-extrabold leading-none">{phase === "recording" ? secondsLeft : VOICE_SECONDS}</p>
+                <p className="font-display text-5xl font-normal tracking-tight leading-none">{phase === "recording" ? secondsLeft : VOICE_SECONDS}</p>
               </div>
             </div>
             {phase === "countdown" ? (
@@ -603,7 +603,7 @@ function voiceLine(v: VoiceAnalysis, t: T): string {
 function Countdown({ n }: { n: number }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-panel/70 text-white">
-      <p className="font-mono text-9xl font-extrabold text-signal" aria-hidden="true">
+      <p className="font-display text-9xl font-normal tracking-tight text-signal" aria-hidden="true">
         {n}
       </p>
     </div>
@@ -713,7 +713,7 @@ function LivePanel({
         {cycle ? (
           <div>
             <p className="text-[0.95rem] text-white/80">{labels.count}</p>
-            <p aria-live="off" className="font-mono text-8xl font-extrabold leading-[0.85] text-signal sm:text-9xl">
+            <p aria-live="off" className="font-display text-8xl font-normal tracking-tight leading-none text-signal sm:text-9xl">
               <span key={count} className={`inline-block ${count ? "count-pop" : ""}`}>
                 {count}
               </span>
@@ -737,7 +737,7 @@ function LivePanel({
         )}
         <div className="text-right">
           <p className="text-[0.95rem] text-white/80">{labels.seconds}</p>
-          <p className="font-mono text-5xl font-extrabold leading-none">{recording ? secondsLeft : TASK_SECONDS}</p>
+          <p className="font-display text-5xl font-normal tracking-tight leading-none">{recording ? secondsLeft : TASK_SECONDS}</p>
         </div>
       </div>
     </div>

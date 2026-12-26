@@ -10,6 +10,7 @@ import { DoseResponseChart } from "@/components/dashboard/DoseResponseChart";
 import { IndexChart } from "@/components/dashboard/IndexChart";
 import { CompareChecks } from "@/components/dashboard/CompareChecks";
 import { DayTimeline } from "@/components/dashboard/DayTimeline";
+import { PrintWall } from "@/components/dashboard/PrintWall";
 import { Glance } from "@/components/dashboard/Glance";
 import { Alert, Button, ButtonLink, Section, Spinner } from "@/components/ui";
 import {
@@ -109,7 +110,7 @@ export default function PatientPage() {
         <div className="grid items-end gap-x-10 gap-y-5 lg:grid-cols-[1fr_auto]">
           <div className="flex flex-col gap-2">
             {synthetic ? <SyntheticBadge /> : null}
-            <h1 className="text-4xl font-extrabold sm:text-5xl">{name ? name.replace(` (${SYNTHETIC_LABEL})`, "") : t("dash.title")}</h1>
+            <h1 className="text-6xl font-normal sm:text-8xl">{name ? name.replace(` (${SYNTHETIC_LABEL})`, "") : t("dash.title")}</h1>
             <p className="max-w-2xl text-lg">{synthetic ? t("dash.syntheticBanner") : t("dash.lead")}</p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -140,11 +141,13 @@ export default function PatientPage() {
 
       {empty ? (
         <section className="flex flex-col items-start gap-4">
-          <h2 className="text-xl font-bold">{t("dash.empty")}</h2>
+          <h2 className="text-xl font-normal">{t("dash.empty")}</h2>
           <p className="text-slate">{t("dash.emptyHelp")}</p>
           <ButtonLink href="/test">{t("dash.startTap")}</ButtonLink>
         </section>
       ) : null}
+
+      {load.state === "ready" && !empty && summary.state === "ready" ? <PrintWall sessions={load.sessions} summary={summary.data} /> : null}
 
       {load.state === "ready" && !empty ? (
         <Section id="index-title" title={t("dash.indexTitle")} lead={t("dash.indexLead")}>

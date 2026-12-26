@@ -1,8 +1,8 @@
 "use client";
 import { TapStream, type Recording } from "@motorprint/core";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { drawSolidHand } from "@/lib/exam/drawnHand";
-import { drawTrace, fitCanvas, type TracePoint } from "@/lib/exam/drawing";
+import { paintHand } from "@/components/day/hand3d";
+import { drawTrace, type TracePoint } from "@/lib/exam/drawing";
 
 /** Plays a made-up recording in real time through the same live counter the camera test uses. Loops. */
 export function useReplay(rec: Recording, hand: RefObject<HTMLCanvasElement | null>, trace: RefObject<HTMLCanvasElement | null>) {
@@ -54,9 +54,7 @@ export function useReplay(rec: Recording, hand: RefObject<HTMLCanvasElement | nu
     };
     const paint = (lm: ReturnType<typeof feed>) => {
       if (hand.current && lm) {
-        const { w, h } = fitCanvas(hand.current);
-        const ctx = hand.current.getContext("2d");
-        if (ctx) drawSolidHand(ctx, lm, w, h);
+        paintHand(hand.current, lm);
       }
       if (trace.current) drawTrace(trace.current, points, taps, windowMs, windowMs);
     };

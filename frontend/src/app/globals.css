@@ -1,37 +1,38 @@
 @import "tailwindcss";
 
 /*
-  MotorPrint tokens: pen on chart paper.
-  paper  #FFFFFF  the page
-  ink    #0B1B4D  text
-  slate  #47557F  secondary text
-  pen    #1B39C9  actions, traces, and the full-width band
-  wash   #EAF0FE  quiet fills and the normal-variation band
-  signal #FFD233  what is being measured right now (on the pen band only, or as a marker)
-  alert  #B81D38  errors, and changes larger than normal
+  MotorPrint tokens: one day of light.
+  paper  #FAF4E9  the page, late-morning light
+  ink    #141C36  text, engraved lines, main buttons
+  slate  #55597A  secondary text
+  panel  #0D1430  night: the band a page opens with, and the camera screens
+  signal #FF9A5C  first light: what is being measured right now, on night only
+  ember  #B5400F  the same light on paper: links, left-hand series
+  alert  #A81C38  errors, and changes larger than normal
 */
 @theme {
-  --color-paper: #ffffff;
-  --color-card: #ffffff;
-  --color-ink: #0b1b4d;
-  --color-panel: #1b39c9;
-  --color-slate: #47557f;
-  --color-line: #c5d2f5;
-  --color-pen: #1b39c9;
-  --color-pen-deep: #122a9c;
-  --color-wash: #eaf0fe;
-  --color-signal: #ffd233;
-  --color-signal-soft: #fff4c9;
-  --color-lefthand: #a8480a; /* left-hand series and the "starts working" marker */
-  --color-alert: #b81d38;
-  --color-alert-soft: #fdeaee;
+  --color-paper: #faf4e9;
+  --color-card: #fffcf6;
+  --color-ink: #141c36;
+  --color-panel: #0d1430;
+  --color-slate: #55597a;
+  --color-line: #ddd2bf;
+  --color-pen: #1d2c63;
+  --color-pen-deep: #0d1430;
+  --color-wash: #f1e8d8;
+  --color-signal: #ff9a5c;
+  --color-signal-soft: #ffe6cf;
+  --color-lefthand: #b5400f; /* left-hand series and the "starts working" marker */
+  --color-alert: #a81c38;
+  --color-alert-soft: #fbe3e2;
 
-  /* Anek is drawn as one family across Latin and Devanagari, so Hindi and English match. */
+  /* Newsreader for titles and large figures; Anek for everything read or pressed. Each has a matching Devanagari. */
+  --font-display: "Newsreader Variable", "Tiro Devanagari Hindi", Georgia, serif;
   --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
   --font-mono: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
 
-  --radius-panel: 0.5rem;
-  --radius-control: 0.375rem;
+  --radius-panel: 1.5rem;
+  --radius-control: 0.875rem;
 }
 
 @layer base {
@@ -47,12 +48,15 @@
     font-size: 1.125rem;
     line-height: 1.55;
   }
-  h1, h2, h3 {
-    line-height: 1.08;
-    font-stretch: 112%;
-    letter-spacing: -0.012em;
+  h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
+  h3 { line-height: 1.15; text-wrap: balance; }
   p { text-wrap: pretty; }
   :focus-visible {
     outline: 3px solid var(--color-pen);
@@ -66,7 +70,14 @@
   /* Figures: narrow and aligned, so columns of numbers compare at a glance. */
   .font-mono { font-variant-numeric: tabular-nums; font-stretch: 88%; }
   /* A band that runs the full width of the window from inside the page column. */
-  .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(1rem, calc(50vw - 36rem + 1.5rem)); }
+  .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(1.25rem, calc(50vw - 36rem + 1.5rem)); }
+  /* Night bands are lit from one low corner, like the first scene on the home page. */
+  .bleed.bg-panel {
+    background:
+      radial-gradient(60rem 34rem at 96% 118%, rgb(255 132 66 / 0.34), transparent 68%),
+      radial-gradient(48rem 30rem at 4% -20%, rgb(74 96 176 / 0.34), transparent 70%),
+      var(--color-panel);
+  }
 }
 
 .dial { appearance: none; background: transparent; }
@@ -91,4 +102,84 @@
 
 @media print {
   header, nav, button { display: none !important; }
+}
+
+/* Header: solid on tool pages; over the home page's sky it takes the colour of the hour. */
+.site-header { position: relative; z-index: 20; }
+.site-header[data-over="true"] { position: fixed; inset-inline: 0; top: 0; transition: background-color 0.4s, color 0.4s; }
+:root:is([data-sky="night"], [data-sky="dawn"], [data-sky="dusk"]) .site-header[data-over="true"] { --color-ink: #fff9ee; --color-slate: #e9e2d8; --color-line: rgb(255 255 255 / 0.5); --color-card: transparent; --nav-on: #ff9a5c; }
+:root[data-sky="page"] .site-header[data-over="true"] { background: var(--color-paper); box-shadow: 0 1px 0 var(--color-line); }
+:root:is([data-sky="night"], [data-sky="dawn"], [data-sky="dusk"]) .site-header option { color: #141c36; }
+
+/* The day stage (home page). */
+.day-wrap { position: relative; margin-inline: calc(50% - 50vw); }
+.day-stage {
+  --stage-ink: #fff9ee; --stage-accent: #ff9a5c;
+  position: sticky; top: 0; height: 100svh; min-height: 34rem; overflow: clip; isolation: isolate;
+  color: var(--stage-ink); transition: color 0.5s;
+}
+.day-stage[data-sky="day"] { --stage-ink: #141c36; --stage-accent: #c2470f; }
+.sky { position: absolute; inset: 0; z-index: -3; opacity: 0; transition: opacity 1s cubic-bezier(0.3, 0, 0.2, 1); }
+.sky[data-on="true"] { opacity: 1; }
+.sky-night { background: radial-gradient(70vw 60vh at 60% 118%, #28407c 0%, transparent 70%), linear-gradient(#060a1c, #0d1636 70%, #17265a); }
+.sky-dawn { background: radial-gradient(80vw 70vh at 72% 112%, #f0804a 0%, #a8485a 34%, transparent 72%), linear-gradient(#141b44, #342a5a 62%, #5c3560); }
+.sky-day { background: radial-gradient(70vw 80vh at 74% -8%, #ffdf9f 0%, transparent 66%), linear-gradient(#fbf2e0, #faf4e9); }
+.sky-dusk { background: radial-gradient(76vw 70vh at 88% 110%, #e8603c 0%, #8d2f4c 36%, transparent 74%), linear-gradient(#1d1338, #3a1a40 66%, #5a2442); }
+.day-rings, .day-hand { position: absolute; }
+.day-rings { inset: 0; width: 100%; height: 100%; z-index: -2; }
+.day-hand { right: 0; top: 0; width: 66vw; height: 100%; z-index: -1; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%), linear-gradient(#000 74%, transparent 88%); mask-image: linear-gradient(90deg, transparent, #000 9%), linear-gradient(#000 74%, transparent 88%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.day-words { position: absolute; left: max(1.25rem, 5.6vw); top: 47%; translate: 0 -50%; width: min(38vw, 40rem); }
+.day-in { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(1rem, 2.4svh, 1.6rem); animation: day-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes day-in { from { opacity: 0; transform: translateY(14px); } }
+.day-title { font-size: clamp(3.4rem, min(8.4vw, 16svh), 10rem); line-height: 0.88; letter-spacing: -0.052em; text-wrap: wrap; }
+.day-title em { display: block; font-style: italic; }
+.day-title.is-open { font-size: clamp(3.4rem, min(7.1vw, 15svh), 9rem); white-space: nowrap; }
+.day-lead { font-size: clamp(1.15rem, 1.45vw, 1.5rem); line-height: 1.42; max-width: 27em; }
+.day-link { min-height: 3rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.4em; }
+.day-link:hover { text-decoration-thickness: 2px; }
+.day-count { position: absolute; right: max(1.25rem, 4.6vw); top: clamp(6rem, 15svh, 9rem); text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.day-number { font-family: var(--font-display); font-size: clamp(4.5rem, 9vw, 9rem); line-height: 0.95; letter-spacing: -0.05em; font-variant-numeric: lining-nums tabular-nums; color: var(--stage-accent); transition: color 0.5s; }
+.day-foot { position: absolute; inset: auto max(1.25rem, 5.6vw) clamp(0.75rem, 2svh, 1.5rem); }
+.day-trace { display: block; width: 100%; height: clamp(2.75rem, 8svh, 5rem); }
+.day-rail { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
+.day-rail::before { content: ""; position: absolute; left: calc(var(--at) * 100%); top: -7px; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; background: var(--stage-accent); transition: left 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.5s; }
+.day-rail button { width: 100%; min-height: 4rem; padding: 0.9rem 0.5rem 0.3rem; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0.82; }
+.day-rail button:hover, .day-rail button[aria-current] { opacity: 1; }
+.day-rail button[aria-current] .day-short { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+.day-short { font-family: var(--font-display); font-size: clamp(1.1rem, 1.7vw, 1.7rem); line-height: 1.15; letter-spacing: -0.02em; }
+.day-clock { font-size: 0.95rem; }
+.day-note { margin-top: 0.35rem; font-size: 0.9rem; text-align: center; opacity: 0.9; }
+.day-stage :focus-visible { outline-color: var(--stage-accent); }
+@media (max-width: 899px) {
+  .day-hand { width: 100%; height: 50%; top: 5rem; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+  .day-words { top: auto; bottom: 10.2rem; translate: none; width: auto; right: 1.25rem; }
+  .day-title { font-size: clamp(2.7rem, 13.2vw, 5.5rem); }
+  .day-title em { display: inline; }
+  .day-title.is-open { font-size: clamp(2.7rem, 13.4vw, 5.5rem); }
+  .day-title.is-open em { display: block; }
+  .day-link { display: none; }
+  .day-lead { font-size: 1.03rem; line-height: 1.32; }
+  .day-in { gap: 0.7rem; }
+  .day-count { top: 8.2rem; right: 1.25rem; }
+  .day-count > p:first-child { font-size: 0.95rem; }
+  .day-number { font-size: 4.2rem; }
+  .day-trace { height: 2rem; }
+  .day-rail button { min-height: 3.5rem; padding: 0.6rem 0.15rem 0; }
+  .day-short { font-size: 0.98rem; line-height: 1.05; }
+  .day-clock { font-size: 0.8rem; }
+  .day-note { font-size: 0.75rem; line-height: 1.25; }
+}
+/* Short phones: the words need the room, so the hand and counter shrink. */
+@media (max-width: 899px) and (max-height: 720px) {
+  .day-hand { height: 40%; top: 4.6rem; }
+  .day-words { bottom: 7.6rem; }
+  .day-lead { font-size: 0.975rem; }
+  .day-title, .day-title.is-open { font-size: clamp(2.4rem, 12vw, 4rem); }
+  .day-count { top: 6.4rem; }
+  .day-count > p:first-child { font-size: 0.875rem; }
+  .day-number { font-size: 3rem; }
+  .day-count button { min-height: 2.5rem; padding-right: 0; }
+  .day-short { display: none; }
+  .day-rail button { min-height: 2.75rem; }
+  .day-trace { height: 1.5rem; }
 }

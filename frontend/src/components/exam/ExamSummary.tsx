@@ -49,7 +49,7 @@ export function ExamSummary({
   return (
     <div className="flex flex-col gap-6">
       <Card labelledBy="summary-title" className="flex flex-col gap-4">
-        <h2 id="summary-title" ref={headingRef} tabIndex={-1} className="text-2xl font-extrabold">
+        <h2 id="summary-title" ref={headingRef} tabIndex={-1} className="text-2xl font-normal">
           {t("summary.title")}
         </h2>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("common.scrollTable", { name: t("summary.caption") })}>

@@ -19,7 +19,7 @@ export function drawSolidHand(ctx: CanvasRenderingContext2D, lm: Pt[], w: number
   const unit = Math.hypot(X(lm[9]) - X(lm[0]), Y(lm[9]) - Y(lm[0]));
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.fillStyle = ctx.strokeStyle = "#ffffff";
+  ctx.fillStyle = ctx.strokeStyle = "#f7ead6";
   ctx.lineWidth = unit * 0.3;
   ctx.beginPath();
   PALM.forEach((i, k) => (k ? ctx.lineTo(X(lm[i]), Y(lm[i])) : ctx.moveTo(X(lm[i]), Y(lm[i]))));
@@ -43,7 +43,7 @@ export function drawSolidHand(ctx: CanvasRenderingContext2D, lm: Pt[], w: number
   // The two fingertips and the distance between them.
   const a = lm[4];
   const b = lm[8];
-  ctx.strokeStyle = "#ffd233";
+  ctx.strokeStyle = "#ff9a5c";
   ctx.lineWidth = unit * 0.05;
   ctx.setLineDash([unit * 0.07, unit * 0.09]);
   ctx.beginPath();
@@ -54,7 +54,7 @@ export function drawSolidHand(ctx: CanvasRenderingContext2D, lm: Pt[], w: number
   for (const p of [a, b]) {
     ctx.beginPath();
     ctx.arc(X(p), Y(p), unit * 0.085, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffd233";
+    ctx.fillStyle = "#ff9a5c";
     ctx.fill();
   }
 }

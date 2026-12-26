@@ -41,7 +41,7 @@ export function SamplePlayer() {
         <canvas ref={handRef} role="img" aria-label={t("play.label")} className="h-56 w-full sm:h-80" />
         <div className="pb-2 text-right">
           <p className="font-semibold">Taps counted</p>
-          <p className="font-mono text-8xl font-extrabold leading-[0.85] text-signal sm:text-9xl">{count}</p>
+          <p className="font-display text-8xl font-normal tracking-tight leading-none text-signal sm:text-9xl">{count}</p>
         </div>
       </div>
       <canvas ref={traceRef} aria-hidden="true" className="h-24 w-full border-y border-white/35 sm:h-28" />

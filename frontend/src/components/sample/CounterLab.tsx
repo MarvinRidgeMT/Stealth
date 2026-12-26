@@ -41,7 +41,7 @@ export function CounterLab() {
     <section aria-labelledby="lab-title" className="bleed on-panel bg-panel py-9 text-white sm:py-12">
       <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
         <div className="flex flex-col gap-5">
-          <h1 id="lab-title" className="text-4xl font-extrabold sm:text-5xl">
+          <h1 id="lab-title" className="text-5xl font-normal sm:text-7xl">
             {t("lab.title")}
           </h1>
           <p className="max-w-[34rem] text-xl leading-snug">{t("lab.lead")}</p>
@@ -77,7 +77,7 @@ function Figure({ label, value, strong = false }: { label: string; value: string
   return (
     <div>
       <dt className="text-base">{label}</dt>
-      <dd className={`font-mono text-6xl font-extrabold leading-none ${strong ? "text-signal" : ""}`}>{value}</dd>
+      <dd className={`font-display text-6xl font-normal tracking-tight leading-none ${strong ? "text-signal" : ""}`}>{value}</dd>
     </div>
   );
 }

@@ -386,7 +386,7 @@ const en = {
   "val.fpsTitle": "Accuracy by camera frame rate",
   "val.fpsLead": "The full sweep of {n} synthetic recordings, counted by the same code. At 15 frames a second the camera takes too few pictures per tap, so fast tapping is undercounted. That is why MotorPrint asks for at least {min} frames a second and warns you when the camera is slower.",
   "val.fpsLabel": "{fps} frames a second",
-  "val.notAllowed": "(not allowed)",
+  "val.notAllowed": "(too slow)",
   "val.fpsNote": "average error over {n} runs; largest {max}",
   "val.noFps": "No frame-rate breakdown stored yet.",
   "val.slowTitle": "Compared with slow-motion video",
@@ -455,6 +455,11 @@ const en = {
   "demoMove.title": "Do this",
   "val.accepted": "At {fps} frames a second",
   "val.slowLine": "At {fps} frames a second, fast taps are missed, so MotorPrint warns you when the camera is that slow: average error {avg}, largest {max}.",
+  "print.title": "Each check, as a print",
+  "print.lead": "The first ten seconds of one check a day, all taken at a similar time after a dose. Thin or uneven rings mean smaller or less steady taps.",
+  "print.label": "Movement print with {n} taps",
+  "print.taps": "{n} taps",
+  "print.how": "Your print: one ring for each tap, from the start at the center to the end at the edge. Wider taps draw thicker rings.",
 };
 
 export type Key = keyof typeof en;
@@ -834,7 +839,7 @@ const es: Dict = {
   "val.fpsTitle": "Precisión según las imágenes por segundo de la cámara",
   "val.fpsLead": "El barrido completo de {n} grabaciones sintéticas, contadas con el mismo código. A 15 imágenes por segundo la cámara toma muy pocas imágenes por golpe, así que el golpeteo rápido se cuenta de menos. Por eso MotorPrint pide al menos {min} imágenes por segundo y avisa cuando la cámara va más lenta.",
   "val.fpsLabel": "{fps} imágenes por segundo",
-  "val.notAllowed": "(no permitido)",
+  "val.notAllowed": "(demasiado lenta)",
   "val.fpsNote": "error medio en {n} ejecuciones; el mayor {max}",
   "val.noFps": "Aún no hay desglose por imágenes por segundo.",
   "val.slowTitle": "Comparado con video en cámara lenta",
@@ -903,6 +908,11 @@ const es: Dict = {
   "demoMove.title": "Haga esto",
   "val.accepted": "Con {fps} imágenes por segundo",
   "val.slowLine": "Con {fps} imágenes por segundo se pierden toques rápidos, por eso MotorPrint avisa cuando la cámara es así de lenta: error medio {avg}, máximo {max}.",
+  "print.title": "Cada revisión, como una huella",
+  "print.lead": "Los primeros diez segundos de una revisión por día, todas a una hora similar tras una dosis. Los anillos finos o irregulares indican toques más pequeños o menos constantes.",
+  "print.label": "Huella de movimiento con {n} toques",
+  "print.taps": "{n} toques",
+  "print.how": "Su huella: un anillo por cada toque, desde el inicio en el centro hasta el final en el borde. Los toques más amplios dibujan anillos más gruesos.",
 };
 
 const hi: Dict = {
@@ -1279,7 +1289,7 @@ const hi: Dict = {
   "val.fpsTitle": "कैमरे की फ़्रेम दर के हिसाब से सटीकता",
   "val.fpsLead": "{n} कृत्रिम रिकॉर्डिंग का पूरा सेट, उसी कोड से गिना गया। 15 फ़्रेम प्रति सेकंड पर कैमरा हर थपकी के लिए बहुत कम तस्वीरें लेता है, इसलिए तेज़ थपकियाँ कम गिनी जाती हैं। इसीलिए MotorPrint कम से कम {min} फ़्रेम प्रति सेकंड माँगता है और कैमरा धीमा हो तो चेतावनी देता है।",
   "val.fpsLabel": "{fps} फ़्रेम प्रति सेकंड",
-  "val.notAllowed": "(अनुमति नहीं)",
+  "val.notAllowed": "(बहुत धीमा)",
   "val.fpsNote": "{n} बार में औसत त्रुटि; सबसे बड़ी {max}",
   "val.noFps": "फ़्रेम दर का ब्योरा अभी सहेजा नहीं गया।",
   "val.slowTitle": "धीमी गति वाले वीडियो से तुलना",
@@ -1348,6 +1358,11 @@ const hi: Dict = {
   "demoMove.title": "ऐसे करें",
   "val.accepted": "{fps} फ़्रेम प्रति सेकंड पर",
   "val.slowLine": "{fps} फ़्रेम प्रति सेकंड पर तेज़ टैप छूट जाते हैं, इसलिए कैमरा इतना धीमा होने पर MotorPrint चेतावनी देता है: औसत त्रुटि {avg}, सबसे बड़ी {max}।",
+  "print.title": "हर जाँच, एक छाप के रूप में",
+  "print.lead": "हर दिन की एक जाँच के पहले दस सेकंड, सभी खुराक के बाद लगभग एक ही समय पर। पतले या असमान छल्ले छोटी या कम स्थिर थपकियाँ दिखाते हैं।",
+  "print.label": "{n} थपकियों वाली गतिविधि छाप",
+  "print.taps": "{n} थपकियाँ",
+  "print.how": "आपकी छाप: हर थपकी के लिए एक छल्ला, केंद्र में शुरुआत से किनारे पर अंत तक। चौड़ी थपकियाँ मोटे छल्ले बनाती हैं।",
 };
 
 export const DICT: Record<Lang, Dict> = { en, es, hi };

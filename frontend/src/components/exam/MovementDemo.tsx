@@ -1,8 +1,7 @@
 "use client";
 import { synthRecording, type Task } from "@motorprint/core";
 import { useEffect, useMemo, useRef } from "react";
-import { fitCanvas } from "@/lib/exam/drawing";
-import { drawSolidHand } from "@/lib/exam/drawnHand";
+import { paintHand } from "@/components/day/hand3d";
 import { useI18n } from "@/lib/i18n";
 import type { Key } from "@/lib/i18n-strings";
 
@@ -25,10 +24,8 @@ export function MovementDemo({ task, hand, className = "" }: { task: Task; hand:
     const paint = (i: number) => {
       const c = ref.current;
       const lm = frames[i]?.hand?.landmarks;
-      const ctx = c?.getContext("2d");
-      if (!c || !lm || !ctx) return;
-      const { w, h } = fitCanvas(c);
-      drawSolidHand(ctx, lm, w, h, task === "tap");
+      if (!c || !lm) return;
+      paintHand(c, lm, hand === "left", task === "tap");
     };
     if (still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       raf = requestAnimationFrame(() => paint(Math.min(frames.length - 1, still ? 0 : Math.round(frames.length / 8))));
@@ -41,7 +38,7 @@ export function MovementDemo({ task, hand, className = "" }: { task: Task; hand:
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [frames, still, task]);
+  }, [frames, still, task, hand]);
   return (
     <figure className={`rounded-[var(--radius-panel)] bg-panel px-5 pt-4 text-white ${className}`}>
       <figcaption className="text-lg font-bold">{t("demoMove.title")}</figcaption>

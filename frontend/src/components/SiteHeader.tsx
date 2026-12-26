@@ -16,10 +16,11 @@ export function SiteHeader() {
   const { t } = useI18n();
   const path = usePathname();
   return (
-    <header className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-6 px-4 pt-3 sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:pb-3">
-      <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 text-2xl font-extrabold tracking-tight text-ink">
+    <header data-over={path === "/"} className="site-header text-ink">
+      <div className={`mx-auto grid w-full ${path === "/" ? "lg:!px-[5.6vw]" : "max-w-6xl"} grid-cols-[1fr_auto] items-center gap-x-6 px-4 pt-3 sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:pb-3`}>
+      <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 font-display text-[1.75rem] tracking-tight text-ink">
         <Mark />
-        <span className="pt-1">MotorPrint</span>
+        <span>MotorPrint</span>
       </Link>
       <LanguageSwitcher />
       {/* On a phone the links take their own row and scroll sideways, so the header never wraps into a block. */}
@@ -32,8 +33,8 @@ export function SiteHeader() {
                 <Link
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-12 items-center border-b-4 pt-1 font-semibold ${
-                    active ? "border-pen text-ink" : "border-transparent text-slate hover:border-line hover:text-ink"
+                  className={`inline-flex min-h-12 items-center border-b-2 pt-1 font-medium ${
+                    active ? "border-[var(--nav-on,var(--color-lefthand))] text-ink" : "border-transparent text-slate hover:border-line hover:text-ink"
                   }`}
                 >
                   {t(l.label)}
@@ -43,18 +44,19 @@ export function SiteHeader() {
           })}
         </ul>
       </nav>
+      </div>
     </header>
   );
 }
 
-/** Two fingertips and the distance between them: the thing MotorPrint measures. */
+/** A small movement print: rings around a tap. */
 export function Mark() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-9 w-9">
-      <rect width="32" height="32" rx="6" fill="#1b39c9" />
-      <path d="M10 22 22 10" stroke="#ffd233" strokeWidth="2.6" strokeDasharray="2.6 3" />
-      <circle cx="10" cy="22" r="4.4" fill="#fff" />
-      <circle cx="22" cy="10" r="4.4" fill="#fff" />
+    <svg aria-hidden="true" viewBox="0 0 40 40" className="h-9 w-9" fill="none" stroke="currentColor">
+      <ellipse cx="20" cy="20" rx="17.4" ry="18.6" strokeWidth="1.5" transform="rotate(14 20 20)" />
+      <ellipse cx="20" cy="20" rx="12.9" ry="14" strokeWidth="2.2" transform="rotate(14 20 20)" />
+      <ellipse cx="20" cy="20" rx="7.9" ry="8.9" strokeWidth="2.8" transform="rotate(14 20 20)" />
+      <circle cx="20" cy="20" r="3.4" fill="#ff7a3a" stroke="none" />
     </svg>
   );
 }

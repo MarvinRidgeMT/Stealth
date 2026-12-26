@@ -4,12 +4,12 @@ import type { ComponentProps, ReactNode } from "react";
 type Variant = "primary" | "secondary" | "ghost" | "signal" | "outline";
 
 const base =
-  "inline-flex min-h-14 items-center justify-center gap-2 rounded-[var(--radius-control)] px-6 pt-0.5 text-center leading-tight text-[1.0625rem] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-14 items-center justify-center gap-2 rounded-full px-7 pt-0.5 text-center leading-tight text-[1.0625rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 const variants: Record<Variant, string> = {
-  primary: "bg-pen text-white hover:bg-pen-deep",
-  secondary: "border-2 border-pen bg-card text-pen hover:bg-wash",
+  primary: "bg-ink text-white hover:bg-pen",
+  secondary: "border border-ink text-ink hover:bg-wash",
   ghost: "text-pen underline underline-offset-4 hover:text-pen-deep",
-  outline: "border-2 border-white text-white hover:bg-white hover:text-pen",
+  outline: "border border-current hover:bg-white hover:text-ink",
   signal: "bg-signal text-ink hover:bg-white",
 };
 
@@ -25,7 +25,7 @@ export function ButtonLink({ variant = "primary", className = "", ...props }: Co
 export function PageHead({ title, lead, children }: { title: ReactNode; lead?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex max-w-3xl flex-col gap-3 pt-6 sm:pt-10">
-      <h1 className="text-4xl font-extrabold sm:text-5xl">{title}</h1>
+      <h1 className="text-5xl font-normal sm:text-7xl">{title}</h1>
       {lead ? <p className="text-xl text-slate">{lead}</p> : null}
       {children}
     </div>
@@ -35,9 +35,9 @@ export function PageHead({ title, lead, children }: { title: ReactNode; lead?: R
 /** A page section: its title sits in the left margin, like a note beside a chart, and the content beside it. */
 export function Section({ id, title, lead, aside, children }: { id: string; title: ReactNode; lead?: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-x-10 gap-y-5 border-t-2 border-ink pt-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <section aria-labelledby={id} className="grid gap-x-10 gap-y-5 border-t border-ink/40 pt-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
       <div className="flex flex-col items-start gap-2">
-        <h2 id={id} className="text-2xl font-extrabold">
+        <h2 id={id} className="text-[2rem] font-normal">
           {title}
         </h2>
         {lead ? <p className="max-w-prose text-base leading-snug text-slate">{lead}</p> : null}
@@ -60,9 +60,9 @@ export function Card({ children, className = "", labelledBy }: { children: React
 /** One figure with its label, ruled on top (validation, report, dashboard). */
 export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
-    <div className="border-t-2 border-ink pt-2">
+    <div className="border-t border-ink/40 pt-2">
       <dt className="text-base text-slate">{label}</dt>
-      <dd className="font-mono text-3xl font-bold">{value}</dd>
+      <dd className="font-display text-4xl">{value}</dd>
       {note ? <dd className="text-sm text-slate">{note}</dd> : null}
     </div>
   );

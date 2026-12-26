@@ -139,7 +139,7 @@ export default function ReportPage() {
             {t("report.back")}
           </Link>
         </p>
-        <h1 className="text-4xl font-extrabold sm:text-5xl">
+        <h1 className="text-4xl font-normal sm:text-5xl">
           {t("report.title")}
           {name ? `: ${name.replace(` (${SYNTHETIC_LABEL})`, "")}` : ""}
         </h1>
@@ -225,7 +225,7 @@ export default function ReportPage() {
             </Card>
 
             <Card labelledBy="claims-title" className="flex flex-col gap-3">
-              <h2 id="claims-title" className="text-xl font-bold">
+              <h2 id="claims-title" className="text-xl font-normal">
                 {t("report.claimsTitle")}
               </h2>
               <p className="text-[0.95rem] text-slate">{tab === "patient" ? t("report.claimsLeadPatient") : t("report.claimsLeadClinician")}</p>

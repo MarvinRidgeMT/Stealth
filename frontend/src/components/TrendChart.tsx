@@ -7,7 +7,7 @@ export type TrendPoint = { t: number; left?: number | null; right?: number | nul
 
 // Hands differ by hue and dash. Both colors reach 3:1+ against white (non-text contrast).
 const SERIES = [
-  { key: "right", name: "chart.rightHand" as Key, color: "#1b39c9", dash: undefined },
+  { key: "right", name: "chart.rightHand" as Key, color: "#1d2c63", dash: undefined },
   { key: "left", name: "chart.leftHand" as Key, color: "#a8480a", dash: "6 4" },
   { key: "any", name: "chart.anyHand" as Key, color: "#47557f", dash: "2 3" },
 ] as const;
