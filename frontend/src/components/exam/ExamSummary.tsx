@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Alert, Button, Card } from "@/components/ui";
-import type { saveExam } from "@/lib/api";
+import { addDose, type saveExam } from "@/lib/api";
 import type { Step } from "@/lib/exam/steps";
+import { DoseQuestion, doseTakenAt } from "./AfterTest";
 import { fmt, isTap } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
@@ -31,6 +32,8 @@ export function ExamSummary({
   const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" | "queued" | "error"; msg?: string; patientId?: string | null }>({
     state: "idle",
   });
+  const [dose, setDose] = useState<number | null>(null);
+  const [doseFailed, setDoseFailed] = useState(false);
   useEffect(() => headingRef.current?.focus(), []);
 
   const measured = steps.filter((s) => s.kind === "hand" && results[s.key] && results[s.key] !== "skipped").length;
@@ -40,6 +43,8 @@ export function ExamSummary({
     setSave({ state: "saving" });
     try {
       const r = await onSave();
+      // The medicine time needs the server; an exam queued offline says so below.
+      if (dose != null) setDoseFailed(r.status !== "saved" || !(await addDose(r.patientId, doseTakenAt(dose)).then(() => true, () => false)));
       setSave({ state: r.status, patientId: r.patientId });
     } catch (e) {
       setSave({ state: "error", msg: errorText(e) });
@@ -90,6 +95,19 @@ export function ExamSummary({
           </table>
         </div>
 
+        <div className="grid gap-x-12 gap-y-8 border-t border-line pt-6 lg:grid-cols-2">
+          <DoseQuestion dose={dose} setDose={setDose} locked={save.state !== "idle" && save.state !== "error"} />
+          <section aria-labelledby="full-next">
+            <h3 id="full-next" className="font-display text-3xl tracking-tight">{t("after.nextTitle")}</h3>
+            <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-6">
+              <li>{t("after.nextFull1")}</li>
+              <li>{t("after.nextFull2")}</li>
+              <li>{t("after.next3")}</li>
+            </ol>
+            <p className="mt-4 text-slate">{t("after.first")}</p>
+          </section>
+        </div>
+
         <div className="flex flex-wrap gap-3">
           <Button onClick={doSave} disabled={nothing || save.state === "saving" || save.state === "saved" || save.state === "queued"}>
             {save.state === "saving" ? t("summary.saving") : save.state === "saved" ? t("summary.savedBtn") : t("summary.save")}
@@ -109,6 +127,7 @@ export function ExamSummary({
               ) : null}
             </p>
           ) : null}
+          {doseFailed && (save.state === "saved" || save.state === "queued") ? <p className="mt-3 font-semibold">{t("after.doseFailed")}</p> : null}
           {save.state === "queued" ? <p className="rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3">{t("summary.queued")}</p> : null}
           {save.state === "error" ? (
             <Alert title={t("summary.notSaved")} action={<Button onClick={doSave}>{t("summary.saveAgain")}</Button>}>

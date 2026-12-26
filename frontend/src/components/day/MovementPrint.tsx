@@ -21,7 +21,7 @@ export function MovementPrint({ taps, durationMs = 10_000, label, className = ""
   const id = useId();
   const R0 = 7;
   const R1 = 90;
-  const thick = ((R1 - R0) / Math.max(36, taps.length)) * 0.86;
+  const thick = ((R1 - R0) / Math.max(24, taps.length)) * 0.86;
   return (
     <svg viewBox="0 0 200 200" role="img" aria-labelledby={id} className={className}>
       <title id={id}>{label}</title>

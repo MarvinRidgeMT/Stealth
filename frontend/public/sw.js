@@ -9,7 +9,7 @@
  * POSTs are never cached here; the page queues them in IndexedDB and resends on reconnect.
  * Nothing cached here is video or audio: the camera and microphone never leave the page.
  */
-const VERSION = "mp-v5"; // bump: activate deletes older caches, so the redesigned pages and icons replace the old ones
+const VERSION = "mp-v6"; // bump: activate deletes older caches, so the redesigned pages and icons replace the old ones
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const DATA = `${VERSION}-data`;
@@ -98,7 +98,7 @@ self.addEventListener("fetch", (event) => {
       return;
     }
     if (url.pathname.startsWith("/api/")) return;
-    if (url.pathname.startsWith("/_next/static/") || /\.(png|svg|woff2?|js|css)$/.test(url.pathname)) {
+    if (url.pathname.startsWith("/_next/static/") || /\.(png|svg|woff2?|js|css|mp3)$/.test(url.pathname)) {
       event.respondWith(cacheFirst(req, ASSETS));
       return;
     }

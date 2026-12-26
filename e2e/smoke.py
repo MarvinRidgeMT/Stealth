@@ -200,7 +200,7 @@ def tap_test(page: Page):
     check(took >= 9, f"result appeared after {took:.1f}s: the 10 s take did not run")
     card_txt = main_text(page)
     check(DISCLAIMER in card_txt, "disclaimer missing on the result card")
-    expect(page.get_by_role("button", name="Export recording JSON")).to_be_visible()
+    expect(page.get_by_role("button", name="Download raw data")).to_be_visible()
     check("not a score or a diagnosis" in card_txt, "'not a score or a diagnosis' line missing")
     taps = re.search(r"Taps counted\s*\n?\s*(\d+)", card_txt)
     # save the take (features only) so the upload is part of the network check

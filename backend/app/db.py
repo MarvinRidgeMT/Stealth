@@ -37,7 +37,12 @@ def retire_legacy_sqlite(url: str) -> str | None:
 URL = database_url()
 ensure_sqlite_dir(URL)
 retire_legacy_sqlite(URL)
-_kwargs = {"connect_args": {"check_same_thread": False}} if URL.startswith("sqlite") else {}
+if URL.startswith("sqlite"):
+    _kwargs = {"connect_args": {"check_same_thread": False}}
+else:
+    # Hosted Postgres sleeps and drops idle connections, and its pooler doesn't keep prepared statements.
+    _kwargs = {"pool_pre_ping": True, "pool_size": 2, "max_overflow": 3, "pool_recycle": 240,
+               "connect_args": {"prepare_threshold": None, "connect_timeout": 15}}
 engine = create_engine(URL, **_kwargs)
 
 if URL.startswith("sqlite"):

@@ -5,7 +5,12 @@ DEFAULT_DB = "sqlite:///./data/motorprint.db"
 
 
 def database_url() -> str:
-    return os.environ.get("DATABASE_URL", DEFAULT_DB)
+    """DATABASE_URL as SQLAlchemy needs it. Hosts hand out postgres:// or postgresql:// links; both use psycopg 3 here."""
+    url = os.environ.get("DATABASE_URL", "").strip() or DEFAULT_DB
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
 
 
 def ensure_sqlite_dir(url: str) -> None:

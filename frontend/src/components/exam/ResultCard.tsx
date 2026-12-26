@@ -73,11 +73,14 @@ export function ResultCard({
   analysis,
   handLabel,
   actions,
+  next,
   notice,
 }: {
   analysis: Analysis;
   handLabel: string;
   actions?: ReactNode;
+  /** What to make of the result, shown between the numbers and the buttons. */
+  next?: ReactNode;
   /** Optional warning, e.g. the camera saw the other hand. */
   notice?: string;
 }) {
@@ -161,6 +164,8 @@ export function ResultCard({
       <p className="text-[0.95rem] text-slate">
         {t("result.quality", { fps: Math.round(q.fps), pct: fmt.pct(q.coverage) })}
       </p>
+
+      {next}
 
       {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
 

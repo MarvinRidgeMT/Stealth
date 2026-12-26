@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Alert, Button, Spinner } from "@/components/ui";
-import { ApiError, saveSession } from "@/lib/api";
+import { addDose, ApiError, saveSession } from "@/lib/api";
 import { newClientId } from "@/lib/queueClaim";
 import { CameraError, openCamera, stopStream } from "@/lib/exam/camera";
 import { drawHand, drawTrace, type TracePoint } from "@/lib/exam/drawing";
@@ -12,10 +12,11 @@ import { createFrameClock, runFrameLoop } from "@/lib/exam/frameClock";
 import { handLabel as frameHandLabel, handMismatch } from "@/lib/exam/handedness";
 import { createHandTracker, type Tracker } from "@/lib/exam/handTracker";
 import { handScalePx, judge, pinchDistance, type LiveQuality } from "@/lib/exam/quality";
-import { canSpeak, speak, stopSpeaking } from "@/lib/exam/speech";
+import { unlockVoice, canSpeak, speak, stopSpeaking } from "@/lib/exam/speech";
 import { SPEECH_LANG, useI18n } from "@/lib/i18n";
 import { localizeProblem } from "@/lib/i18n-errors";
 import { MovementDemo } from "./MovementDemo";
+import { AfterTest, doseTakenAt } from "./AfterTest";
 import { ResultCard } from "./ResultCard";
 
 type Phase = "intro" | "starting" | "error" | "preview" | "countdown" | "recording" | "analyzing" | "result";
@@ -42,6 +43,7 @@ export function TapExam() {
   const [voice, setVoice] = useState(true);
   const [speechOk, setSpeechOk] = useState(false);
   const [quality, setQuality] = useState<LiveQuality | null>(null);
+  const [handsFree, setHandsFree] = useState(true); // off after Stop, until the camera or a button is used again
   const [delegate, setDelegate] = useState<string>("");
   const [countdown, setCountdown] = useState(3);
   const [tapCount, setTapCount] = useState(0);
@@ -232,6 +234,8 @@ export function TapExam() {
 
   const startCamera = useCallback(async () => {
     setError(null);
+    unlockVoice(speechLang);
+    setHandsFree(true);
     go("starting");
     try {
       const [stream, tracker] = await Promise.all([
@@ -261,7 +265,7 @@ export function TapExam() {
         });
       go("error");
     }
-  }, [go, tick]);
+  }, [go, tick, speechLang]);
 
   const beginRecording = useCallback(() => {
     framesRef.current = [];
@@ -299,7 +303,17 @@ export function TapExam() {
     step(3);
   }, [beginRecording, go, voice, t, speechLang]);
 
+  // Hands-free: once the hand has been in good view for two seconds, the countdown starts by itself,
+  // so nobody has to reach for a button and then get back into position.
+  const inView = !!quality?.ok;
+  useEffect(() => {
+    if (phase !== "preview" || !handsFree || !inView) return;
+    const id = window.setTimeout(() => void startCountdown(), 2000);
+    return () => window.clearTimeout(id);
+  }, [phase, handsFree, inView, startCountdown]);
+
   const cancel = useCallback(() => {
+    setHandsFree(false);
     clearTimers();
     stopSpeaking();
     go("preview");
@@ -328,11 +342,15 @@ export function TapExam() {
 
   // One idempotency key per take: pressing save again after a lost response does not store the take twice (N5).
   const saveClientId = useMemo(() => (analysis ? newClientId() : ""), [analysis]);
+  const [doseH, setDoseH] = useState<number | null>(null);
+  const [doseFailed, setDoseFailed] = useState(false);
   const saveToRecord = useCallback(async () => {
     if (!analysis) return;
     setSave({ state: "saving" });
     try {
       const { patientId } = await saveSession(analysis, durationS === 20 ? "quick" : "full", saveClientId);
+      // The medicine time is a second, smaller save: if it fails, the test itself is still kept.
+      if (doseH != null) await addDose(patientId, doseTakenAt(doseH)).then(() => setDoseFailed(false), () => setDoseFailed(true));
       setSave({ state: "saved", patientId });
     } catch (err) {
       setSave({
@@ -340,7 +358,7 @@ export function TapExam() {
         msg: err instanceof ApiError ? err.message : t("test.saveFail"),
       });
     }
-  }, [analysis, durationS, saveClientId, t]);
+  }, [analysis, durationS, saveClientId, t, doseH]);
 
   const cameraOn = phase !== "intro" && phase !== "starting" && !(phase === "error" && !streamRef.current);
   const recordingNow = phase === "recording";
@@ -401,6 +419,7 @@ export function TapExam() {
             />
             <canvas ref={overlayRef} aria-hidden="true" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             <FramingGuide ok={!!quality?.ok} active={!recordingNow} />
+            {phase === "preview" && handsFree ? <p role="status" className="absolute inset-x-0 bottom-0 bg-panel/85 px-5 py-4 text-center text-xl font-semibold text-white">{t(inView ? "auto.hold" : "auto.show")}</p> : null}
             {phase === "countdown" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-panel/70 p-6 text-center text-white">
                 <p className="max-w-md text-xl font-bold sm:text-2xl">{t("task.tap.say")}</p>
@@ -493,6 +512,10 @@ export function TapExam() {
             analysis={analysis}
             handLabel={handLabel}
             notice={wrongHand ? t("exam.wrongHand", { seen: otherHandLabel, selected: handLabel }) : undefined}
+            next={<>
+              <AfterTest key={saveClientId} analysis={analysis} dose={doseH} setDose={setDoseH} locked={save.state === "saving" || save.state === "saved"} />
+              {doseFailed && save.state === "saved" ? <p role="status" className="font-semibold">{t("after.doseFailed")}</p> : null}
+            </>}
             actions={
               <>
                 <Button onClick={saveToRecord} disabled={save.state === "saving" || save.state === "saved"}>
@@ -501,13 +524,14 @@ export function TapExam() {
                 <Button variant="secondary" onClick={exportJson}>
                   {t("test.export")}
                 </Button>
-                <Button variant="secondary" onClick={() => go("preview")}>
+                <Button variant="secondary" onClick={() => { setHandsFree(true); go("preview"); }}>
                   {t("test.again")}
                 </Button>
                 <Button
                   variant="secondary"
                   onClick={() => {
                     setHand(hand === "right" ? "left" : "right");
+                    setHandsFree(true);
                     go("preview");
                   }}
                 >
@@ -549,6 +573,8 @@ function QualityPanel({ quality, delegate, t }: { quality: LiveQuality | null; d
         {quality ? t(`quality.${quality.code}`, { fps: Math.round(quality.fps) }) : t("quality.looking")}
       </p>
       {quality ? (
+        <details className="mt-1 text-sm text-slate">
+        <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4">{t("quality.details")}</summary>
         <dl className="mt-2 grid grid-cols-3 gap-2 text-sm text-slate">
           <div>
             <dt>{t("quality.inView")}</dt>
@@ -563,8 +589,9 @@ function QualityPanel({ quality, delegate, t }: { quality: LiveQuality | null; d
             <dd className="font-mono text-base text-ink">{Math.round(quality.fps)}/s</dd>
           </div>
         </dl>
+        {delegate ? <p className="mt-2 text-xs text-slate">{t(delegate === "GPU" ? "quality.gpu" : "quality.cpu")}</p> : null}
+        </details>
       ) : null}
-      {delegate ? <p className="mt-2 text-xs text-slate">{t(delegate === "GPU" ? "quality.gpu" : "quality.cpu")}</p> : null}
     </div>
   );
 }

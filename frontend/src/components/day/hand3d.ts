@@ -25,8 +25,14 @@ export function createHand(canvas: HTMLCanvasElement) {
 
 const NIGHT: Look = { night: 1, sun: [-0.6, 0.45, 0.6], glow: [1, 0.56, 0.3], paper: [0.985, 0.95, 0.885], body: [0.045, 0.07, 0.155] };
 
+const calm = new WeakMap<HTMLCanvasElement, Pt[]>();
+
 /** The hand for tool pages, on a night panel. Falls back to a flat hand without WebGL2. */
-export function paintHand(canvas: HTMLCanvasElement, lm: Pt[], left = false, tapping = true) {
+export function paintHand(canvas: HTMLCanvasElement, points: Pt[], left = false, tapping = true) {
+  // Camera noise belongs in the measurement, not in the picture: only the picture is smoothed.
+  const prev = calm.get(canvas);
+  const lm = prev && prev.length === points.length ? points.map((p, i) => { const k = tapping && (i === 4 || i === 8) ? 0.6 : 0.14; return { ...p, x: prev[i].x + (p.x - prev[i].x) * (tapping ? k : 0.8), y: prev[i].y + (p.y - prev[i].y) * (tapping ? k : 0.8) }; }) : points;
+  calm.set(canvas, lm);
   const gl = createHand(canvas);
   if (!gl) {
     const { w, h } = fitCanvas(canvas);
@@ -86,7 +92,7 @@ function build(canvas: HTMLCanvasElement) {
       gl.uniform2f(at.R, w, h);
       gl.uniform2f(at.C, view.x, view.y);
       gl.uniform1f(at.S, view.size);
-      gl.uniform1f(at.F, 25 * Math.min(1, Math.max(0.5, (h / 760) * (3 / view.size)))); // fewer lines on small canvases, so they stay crisp
+      gl.uniform1f(at.F, 25 * Math.min(1, Math.max(0.5, (canvas.clientHeight / 700) * (3 / view.size)))); // fewer lines on small canvases, so they stay crisp
       gl.uniform1f(at.night, look.night);
       gl.uniform1f(at.touch, Math.max(0, 1 - gap / 0.42));
       // Column-major rotation from view space to hand space: roll, then turn about the forearm, then tilt.

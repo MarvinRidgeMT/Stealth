@@ -21,7 +21,7 @@ import { handLabel, handMismatch } from "@/lib/exam/handedness";
 import { createHandTracker, type Tracker } from "@/lib/exam/handTracker";
 import { MicError, startMic, type MicCapture } from "@/lib/exam/microphone";
 import { handScalePx, judge, type LiveQuality } from "@/lib/exam/quality";
-import { canSpeak, hasVoiceFor, onVoicesChanged, speak, stopSpeaking } from "@/lib/exam/speech";
+import { canSpeak, hasVoiceFor, onVoicesChanged, speak, stopSpeaking, unlockVoice } from "@/lib/exam/speech";
 import { steadiness, type SteadyLevel, type SteadyPoint } from "@/lib/exam/steadiness";
 import { buildSteps, isCycleTask, TASK_SECONDS, VOICE_SECONDS, type Hand, type HandChoice, type Step } from "@/lib/exam/steps";
 import { SPEECH_LANG, useI18n } from "@/lib/i18n";
@@ -38,6 +38,8 @@ export function FullExam() {
   const [choice, setChoice] = useState<HandChoice>("both");
   const [voiceOn, setVoiceOn] = useState(true);
   const [speechOk, setSpeechOk] = useState(false);
+  const [heard, setHeard] = useState(false); // the current instruction has been read out
+  const [handsFree, setHandsFree] = useState(true); // off after Stop, on again at the next movement
   const [langVoice, setLangVoice] = useState(true);
   const [phase, setPhase] = useState<Phase>("setup");
   const [problem, setProblem] = useState<Problem>(null);
@@ -224,6 +226,7 @@ export function FullExam() {
 
   const startCamera = useCallback(async () => {
     setProblem(null);
+    unlockVoice(speechLang);
     go("starting");
     try {
       const [stream, tracker] = await Promise.all([
@@ -251,14 +254,19 @@ export function FullExam() {
       );
       go("setup");
     }
-  }, [go, stopCamera, tick]);
+  }, [go, stopCamera, tick, speechLang]);
 
   // Read each new step's instruction aloud once it is on screen.
   useEffect(() => {
     if (phase !== "ready" || !step) return;
     headingRef.current?.focus();
     const key = step.kind === "voice" ? "task.voice.say" : (`task.${step.task}.say` as const);
-    void say(t(key as Parameters<typeof t>[0]), 9000);
+    let live = true;
+    setHeard(false);
+    void say(t(key as Parameters<typeof t>[0]), 9000).then(() => live && setHeard(true));
+    return () => {
+      live = false;
+    };
   }, [phase, step, say, t]);
 
   const finishVoice = useCallback(async () => {
@@ -339,7 +347,16 @@ export function FullExam() {
     stepDown(3);
   }, [beginRecording, go, say, t]);
 
+  // Hands-free: after the instruction, a hand held in good view for two and a half seconds starts the countdown.
+  const inView = !!quality?.ok;
+  useEffect(() => {
+    if (phase !== "ready" || step?.kind !== "hand" || !heard || !handsFree || !inView) return;
+    const id = window.setTimeout(() => void startStep(), 2500);
+    return () => window.clearTimeout(id);
+  }, [phase, step, heard, handsFree, inView, startStep]);
+
   const cancel = useCallback(() => {
+    setHandsFree(false);
     clearTimers();
     stopSpeaking();
     const mic = micRef.current;
@@ -361,6 +378,7 @@ export function FullExam() {
     setCount(0);
     setSteady(null);
     setStepIdx(n);
+    setHandsFree(true);
     go("ready");
   }, [go, stepIdx, steps, stopCamera]);
 
@@ -498,6 +516,7 @@ export function FullExam() {
           <div className="relative aspect-[4/3] w-full">
             <video ref={videoRef} playsInline muted aria-label={t("exam.videoLabel")} className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             <canvas ref={overlayRef} aria-hidden="true" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+            {phase === "ready" && step?.kind === "hand" && handsFree ? <p role="status" className="absolute inset-x-0 bottom-0 bg-panel/85 px-5 py-4 text-center text-xl font-semibold text-white">{t(inView ? "auto.hold" : "auto.show")}</p> : null}
             {phase === "countdown" ? <Countdown n={countdown} /> : null}
             {phase === "analyzing" ? (
               <div className="absolute inset-0 flex items-center justify-center bg-panel/75 text-white">

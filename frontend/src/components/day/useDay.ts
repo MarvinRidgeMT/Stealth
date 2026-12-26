@@ -16,7 +16,7 @@ export function useMoments() {
   return useMemo(
     () =>
       MOMENTS.map((m) => {
-        const rec = synthRecording({ task: "tap", durationMs: DUR, fps: 60, noise: 0.0015, ...m.hand });
+        const rec = synthRecording({ task: "tap", durationMs: DUR, fps: 60, noise: 0, ...m.hand });
         const analysis = analyze(rec);
         return { ...m, rec, analysis, f: tapFeatures(analysis) };
       }),
