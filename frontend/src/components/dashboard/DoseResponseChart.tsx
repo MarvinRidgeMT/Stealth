@@ -34,8 +34,8 @@ export function DoseResponseChart({ dr }: { dr: DoseResponse }) {
               formatter={(v: number | number[]) => (Array.isArray(v) ? t("chart.range", { lo: v[0].toFixed(2), hi: v[1].toFixed(2) }) : v.toFixed(2))}
               labelFormatter={(h) => t("chart.afterDose", { h: Number(h).toFixed(1) })}
             />
-            <Area data={curve} dataKey="band" type="monotone" stroke="none" fill={CHART.teal} fillOpacity={0.15} isAnimationActive={false} name={t("chart.likelyRange")} />
-            <Line data={curve} dataKey="fit" type="monotone" stroke={CHART.teal} strokeWidth={3} dot={false} isAnimationActive={false} name={t("chart.usualPattern")} />
+            <Area data={curve} dataKey="band" type="monotone" stroke="none" fill={CHART.pen} fillOpacity={0.15} isAnimationActive={false} name={t("chart.likelyRange")} />
+            <Line data={curve} dataKey="fit" type="monotone" stroke={CHART.pen} strokeWidth={3} dot={false} isAnimationActive={false} name={t("chart.usualPattern")} />
             <Scatter data={points} dataKey="index" fill={CHART.ink} isAnimationActive={false} name={t("chart.check")} />
             {on != null ? (
               <ReferenceLine x={on} stroke={CHART.leftHand} strokeWidth={2} strokeDasharray="6 4" label={{ value: t("chart.startsWorking"), position: "top", fill: CHART.ink, fontSize: CHART.font }} />
@@ -47,7 +47,7 @@ export function DoseResponseChart({ dr }: { dr: DoseResponse }) {
         </ResponsiveContainer>
       </div>
       <figcaption className="grid gap-3 sm:grid-cols-2">
-        <p className="border-l-4 border-amber pl-3">
+        <p className="border-l-4 border-lefthand pl-3">
           {on != null ? (
             <>
               {t("chart.onAfter")} <strong>{hrs(on)}</strong>

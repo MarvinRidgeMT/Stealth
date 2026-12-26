@@ -1,36 +1,37 @@
 @import "tailwindcss";
 
 /*
-  MotorPrint tokens.
-  paper   #F4F7F6  cool clinical paper (page)
-  ink     #10323A  deep lagoon (text, instrument panel)
-  slate   #4A6168  secondary text (7.0:1 on paper)
-  line    #CBD8D6  hairlines / borders
-  teal    #0E6E66  actions (white text 5.9:1)
-  signal  #E0A526  marigold: live trace + tap count only (on ink 7.4:1)
-  alert   #A1341F  errors (6.3:1 on paper)
+  MotorPrint tokens: pen on chart paper.
+  paper  #FFFFFF  the page
+  ink    #0B1B4D  text
+  slate  #47557F  secondary text
+  pen    #1B39C9  actions, traces, and the full-width band
+  wash   #EAF0FE  quiet fills and the normal-variation band
+  signal #FFD233  what is being measured right now (on the pen band only, or as a marker)
+  alert  #B81D38  errors, and changes larger than normal
 */
 @theme {
-  --color-paper: #f4f7f6;
+  --color-paper: #ffffff;
   --color-card: #ffffff;
-  --color-ink: #10323a;
-  --color-panel: #0c2a31;
-  --color-slate: #4a6168;
-  --color-line: #cbd8d6;
-  --color-teal: #0e6e66;
-  --color-teal-deep: #0a524c;
-  --color-mist: #e3eeec;
-  --color-signal: #e0a526;
-  --color-signal-soft: #f6e6bd;
-  --color-amber: #9a6400; /* left-hand series and "starts working" marker (4.9:1 on white) */
-  --color-alert: #a1341f;
-  --color-alert-soft: #f8e4df;
+  --color-ink: #0b1b4d;
+  --color-panel: #1b39c9;
+  --color-slate: #47557f;
+  --color-line: #c5d2f5;
+  --color-pen: #1b39c9;
+  --color-pen-deep: #122a9c;
+  --color-wash: #eaf0fe;
+  --color-signal: #ffd233;
+  --color-signal-soft: #fff4c9;
+  --color-lefthand: #a8480a; /* left-hand series and the "starts working" marker */
+  --color-alert: #b81d38;
+  --color-alert-soft: #fdeaee;
 
-  --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
-  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  /* Anek is drawn as one family across Latin and Devanagari, so Hindi and English match. */
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --font-mono: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
 
-  --radius-panel: 1.25rem;
-  --radius-control: 0.75rem;
+  --radius-panel: 0.5rem;
+  --radius-control: 0.375rem;
 }
 
 @layer base {
@@ -42,23 +43,37 @@
   }
   body {
     min-height: 100dvh;
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    font-feature-settings: "kern";
+    overflow-x: clip;
+    font-size: 1.125rem;
+    line-height: 1.55;
   }
   h1, h2, h3 {
-    line-height: 1.15;
-    letter-spacing: -0.015em;
+    line-height: 1.08;
+    font-stretch: 112%;
+    letter-spacing: -0.012em;
     text-wrap: balance;
   }
   p { text-wrap: pretty; }
   :focus-visible {
-    outline: 3px solid var(--color-teal);
+    outline: 3px solid var(--color-pen);
     outline-offset: 3px;
-    border-radius: 6px;
+    border-radius: 4px;
   }
   .on-panel :focus-visible { outline-color: var(--color-signal); }
 }
+
+@layer components {
+  /* Figures: narrow and aligned, so columns of numbers compare at a glance. */
+  .font-mono { font-variant-numeric: tabular-nums; font-stretch: 88%; }
+  /* A band that runs the full width of the window from inside the page column. */
+  .bleed { margin-inline: calc(50% - 50vw); padding-inline: max(1rem, calc(50vw - 36rem + 1.5rem)); }
+}
+
+.dial { appearance: none; background: transparent; }
+.dial::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgb(255 255 255 / 0.4); }
+.dial::-moz-range-track { height: 6px; border-radius: 3px; background: rgb(255 255 255 / 0.4); }
+.dial::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: var(--color-signal); }
+.dial::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--color-signal); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -68,23 +83,12 @@
   }
 }
 
-/* Hero trace draws itself once on load. */
-@keyframes trace-draw {
-  from { stroke-dashoffset: var(--len, 2400); }
-  to { stroke-dashoffset: 0; }
-}
-.trace-draw {
-  stroke-dasharray: var(--len, 2400);
-  animation: trace-draw 2.6s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both;
-}
-@keyframes tick-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-.tick-in { animation: tick-in 0.3s ease-out both; }
-
 @keyframes count-pop {
   0% { transform: scale(1.12); }
   100% { transform: scale(1); }
 }
 .count-pop { animation: count-pop 0.18s ease-out; }
+
+@media print {
+  header, nav, button { display: none !important; }
+}

@@ -1,116 +1,82 @@
 import { Disclaimer } from "@/components/Disclaimer";
-import { ButtonLink } from "@/components/ui";
+import { OpenDemoButton } from "@/components/OpenDemoButton";
+import { SamplePlayer } from "@/components/sample/SamplePlayer";
+import { ButtonLink, Section } from "@/components/ui";
 
-/** Illustrative thumb–index opening trace: 12 taps, slowly shrinking. Drawn, not recorded. */
-function heroTrace() {
-  const W = 960;
-  const H = 260;
-  const taps = 12;
-  const pts: string[] = [];
-  const peaks: { x: number; y: number }[] = [];
-  const steps = 480;
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const phase = u * taps * Math.PI * 2;
-    const amp = 1 - 0.32 * u; // gradual reduction in opening size
-    const open = (1 - Math.cos(phase)) / 2; // 0 closed .. 1 open
-    const x = 20 + u * (W - 40);
-    const y = H - 34 - open * amp * (H - 70);
-    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-  }
-  for (let k = 0; k < taps; k++) {
-    const u = (k + 0.5) / taps;
-    const amp = 1 - 0.32 * u;
-    peaks.push({ x: 20 + u * (W - 40), y: H - 34 - amp * (H - 70) });
-  }
-  return { W, H, d: `M${pts.join(" L")}`, peaks };
-}
+const TASKS = [
+  ["Tap finger and thumb", "Speed, opening size, rhythm, pauses, and how much the taps shrink"],
+  ["Open and close the hand", "Speed, size and rhythm of the whole hand"],
+  ["Turn the palm", "Speed and range of the turn"],
+  ["Rest the hand", "Shaking at rest, and how fast it is"],
+  ["Hold the hand out", "Shaking while holding still"],
+  ["Say pa-ta-ka", "Syllables a second and how even they are"],
+] as const;
+
+const FLAG_STEPS = [
+  ["Your own usual level", "The first checks set a baseline for each hand. You are compared with yourself, never with other people."],
+  ["The same time after medicine", "Checks taken at a similar time after a dose are compared, so a wearing-off dose isn't mistaken for a lasting change."],
+  ["Bigger than normal variation", "Everyone's movement goes up and down a little from day to day. Only a change larger than that is flagged."],
+] as const;
 
 export default function Home() {
-  const { W, H, d, peaks } = heroTrace();
   return (
     // The home page is English only; marked so screen readers use an English voice whatever language is chosen.
-    <div lang="en" className="flex flex-col gap-16 pt-6 sm:pt-10">
-      <section aria-labelledby="hero-title" className="grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:items-center">
-        <div className="flex max-w-xl flex-col gap-6">
-          <h1 id="hero-title" className="text-4xl font-extrabold sm:text-5xl">
-            Ten seconds of finger tapping, measured the same way every time.
-          </h1>
-          <p className="text-lg text-slate">
-            MotorPrint uses your device&apos;s camera to count finger taps and measure their speed, size and rhythm. It is
-            made for people living with Parkinson&apos;s or Huntington&apos;s, and for the clinicians who see them between
-            visits. The video stays on your device.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/exam">Start the full check</ButtonLink>
-            <ButtonLink href="/test" variant="secondary">
-              Quick tapping test
-            </ButtonLink>
-            <ButtonLink href="/demo" variant="ghost">
-              Look at a demo patient
-            </ButtonLink>
-          </div>
-        </div>
-
-        <figure className="on-panel overflow-hidden rounded-[var(--radius-panel)] bg-panel p-5 text-white sm:p-7">
-          <div className="flex items-end justify-between gap-4">
-            <p className="text-[0.95rem] text-white/80">Distance between thumb and index finger</p>
-            <p className="font-mono text-5xl font-medium leading-none text-signal sm:text-6xl" aria-hidden="true">
-              12
+    <div lang="en" className="flex flex-col gap-16">
+      <section aria-labelledby="hero-title" className="bleed on-panel bg-panel py-10 text-white sm:py-14">
+        <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
+          <div className="flex flex-col items-start gap-6 lg:pt-6">
+            <h1 id="hero-title" className="text-5xl font-extrabold sm:text-6xl lg:text-7xl">
+              Your movement changes through the day. Measure it.
+            </h1>
+            <p className="max-w-[34rem] text-xl leading-snug">
+              MotorPrint watches your hand through your phone or laptop camera for ten seconds and counts every tap. Log
+              your medicine times and it shows how your movement rises and fades around each dose, for you and your doctor.
+              It&apos;s made for people living with Parkinson&apos;s or Huntington&apos;s.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <ButtonLink href="/test" variant="signal">
+                Start a tapping test
+              </ButtonLink>
+              <OpenDemoButton variant="outline">See two weeks of a demo patient</OpenDemoButton>
+            </div>
+            <p className="max-w-[34rem] border-l-4 border-signal pl-4">
+              The video never leaves your device. When you save a check, only the measurements are sent: tap
+              times, sizes and a short movement trace.
             </p>
           </div>
-          <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 h-auto w-full" role="img" aria-label="Illustration of a tapping trace with 12 taps that slowly get smaller">
-            <line x1="20" x2={W - 20} y1={H - 34} y2={H - 34} stroke="white" strokeOpacity="0.18" />
-            <path d={d} className="trace-draw" style={{ ["--len" as string]: 4200 }} fill="none" stroke="#e0a526" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
-            {peaks.map((p, i) => (
-              <g key={i} className="tick-in" style={{ animationDelay: `${0.3 + (i / peaks.length) * 2.4}s` }}>
-                <circle cx={p.x} cy={p.y} r="5" fill="#0c2a31" stroke="#e0a526" strokeWidth="2.5" />
-                <text x={p.x} y={H - 10} textAnchor="middle" fill="white" fillOpacity="0.65" fontSize="15">
-                  {i + 1}
-                </text>
-              </g>
-            ))}
-          </svg>
-          <figcaption className="mt-2 text-sm text-white/70">Illustration. Each circle is one counted tap.</figcaption>
-        </figure>
+          <SamplePlayer />
+        </div>
       </section>
 
-      <section aria-labelledby="how-title" className="flex flex-col gap-6">
-        <h2 id="how-title" className="text-2xl font-extrabold sm:text-3xl">
-          How a check works
-        </h2>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {[
-            ["Allow the camera", "Hold one hand up inside the outline. MotorPrint checks the light, distance and speed first."],
-            ["Tap for 10 seconds", "Tap your index finger and thumb together, as fast and as wide as you can. A voice counts you in."],
-            ["Read and share", "See your tap count, speed, rhythm and any change in size. Save it to your record for your clinician."],
-          ].map(([title, body], i) => (
-            <li key={title} className="flex gap-4 border-t-2 border-ink pt-4">
-              <span className="font-mono text-2xl font-medium text-teal" aria-hidden="true">
-                {i + 1}
-              </span>
-              <div>
-                <h3 className="text-lg font-bold">{title}</h3>
-                <p className="mt-1 text-slate">{body}</p>
-              </div>
+      <Section id="tasks-title" title="Six short movements" lead="The full check takes about four minutes for both hands. A voice reads each step out loud, in English, Spanish or Hindi." aside={<ButtonLink href="/exam" variant="secondary" className="mt-2">Start the full check</ButtonLink>}>
+        <dl>
+          {TASKS.map(([task, what]) => (
+            <div key={task} className="grid gap-x-8 border-b border-line py-3.5 first:pt-0 last:border-0 sm:grid-cols-[17rem_1fr] sm:items-baseline">
+              <dt className="text-xl font-bold">{task}</dt>
+              <dd className="text-slate">{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section id="flag-title" title="When a change counts" lead="One slow morning isn't news. Three things have to be true before MotorPrint flags a change.">
+        <ol className="flex flex-col">
+          {FLAG_STEPS.map(([title, body]) => (
+            <li key={title} className="border-b border-line py-3.5 first:pt-0 last:border-0">
+              <h3 className="text-xl font-bold">{title}</h3>
+              <p className="max-w-[60ch] text-slate">{body}</p>
             </li>
           ))}
         </ol>
-      </section>
+      </Section>
 
-      <section aria-labelledby="privacy-title" className="grid gap-6 rounded-[var(--radius-panel)] bg-mist p-6 sm:p-8 md:grid-cols-2">
-        <h2 id="privacy-title" className="text-2xl font-extrabold sm:text-3xl">
-          What leaves your device
-        </h2>
-        <div className="flex flex-col gap-3">
-          <p>
-            Only the numbers: tap times, sizes and a short movement trace, plus any medication times you choose to log.
-          </p>
-          <p className="text-slate">
-            Video and sound are processed inside your browser and are never recorded or uploaded.
-          </p>
-        </div>
-      </section>
+      <Section id="limits-title" title="What it can't tell you yet" aside={<ButtonLink href="/validation" variant="secondary" className="mt-2">Test the counter yourself</ButtonLink>}>
+        <p className="max-w-[62ch] text-xl leading-snug">
+          The counting has been tested on 162 computer-made hand recordings, where the true number of taps is known. It has
+          not been tested with people who have Parkinson&apos;s or Huntington&apos;s, and it can&apos;t say why
+          movement changed.
+        </p>
+      </Section>
 
       <Disclaimer />
     </div>

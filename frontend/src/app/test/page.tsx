@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Finger tapping test · MotorPrint" }
 
 export default function TestPage() {
   return (
-    <div className="flex flex-col gap-6 pt-4">
+    <div className="flex flex-col gap-8">
       <TestIntro />
       <TapExam />
     </div>

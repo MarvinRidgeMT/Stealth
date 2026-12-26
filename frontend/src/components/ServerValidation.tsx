@@ -2,7 +2,7 @@
 import { QUALITY } from "@motorprint/core";
 import { useCallback, useEffect, useState } from "react";
 import { SyntheticBadge } from "@/components/SyntheticBadge";
-import { Alert, Button, Card, Spinner, Stat } from "@/components/ui";
+import { Alert, Button, Section, Spinner, Stat } from "@/components/ui";
 import { ApiError, getValidation, type Validation } from "@/lib/api";
 import { featureLabel } from "@/lib/chartTheme";
 import { useI18n } from "@/lib/i18n";
@@ -38,15 +38,9 @@ export function ServerValidation() {
   const rtRows = Object.entries(rt?.features ?? {});
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card labelledBy="fps-title" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="fps-title" className="text-xl font-bold">
-            {t("val.fpsTitle")}
-          </h2>
-          <SyntheticBadge />
-        </div>
-        <p className="max-w-2xl text-slate">{t("val.fpsLead", { n: b?.n ?? "–", min: QUALITY.minFps })}</p>
+    <>
+      <Section id="fps-title" title={t("val.fpsTitle")} aside={<SyntheticBadge />}>
+        <p className="max-w-[62ch]">{t("val.fpsLead", { n: b?.n ?? "–", min: QUALITY.minFps })}</p>
         {byFps.length ? (
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {byFps.map(([fps, s]) => (
@@ -61,24 +55,18 @@ export function ServerValidation() {
         ) : (
           <p className="text-slate">{t("val.noFps")}</p>
         )}
-      </Card>
+      </Section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card labelledBy="slowmo-title" className="flex flex-col gap-2">
-          <h2 id="slowmo-title" className="text-xl font-bold">
-            {t("val.slowTitle")}
-          </h2>
+      <Section id="slowmo-title" title={t("val.slowTitle")}>
           {slow?.status === "done" ? <p>{t("val.slowDone")}</p> : <p className="text-slate">{t("val.slowNotYet")}</p>}
           {slow?.note ? (
             <p lang="en" className="text-sm text-slate">
               {String(slow.note)}
             </p>
           ) : null}
-        </Card>
-        <Card labelledBy="retest-title" className="flex flex-col gap-2">
-          <h2 id="retest-title" className="text-xl font-bold">
-            {t("val.retestTitle")}
-          </h2>
+      </Section>
+
+      <Section id="retest-title" title={t("val.retestTitle")}>
           {rtRows.length ? (
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("common.scrollTable", { name: t("val.retestCaption") })}>
               <table className="w-full text-left">
@@ -111,8 +99,7 @@ export function ServerValidation() {
               {rt.note}
             </p>
           ) : null}
-        </Card>
-      </div>
-    </div>
+      </Section>
+    </>
   );
 }

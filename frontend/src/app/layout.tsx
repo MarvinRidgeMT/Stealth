@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/atkinson-hyperlegible-next/400.css";
-import "@fontsource/atkinson-hyperlegible-next/700.css";
-import "@fontsource/atkinson-hyperlegible-next/800.css";
-import "@fontsource/atkinson-hyperlegible-mono/500.css";
+import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/anek-devanagari/wdth.css";
 import "./globals.css";
 import { OfflineSync } from "@/components/OfflineSync";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -17,7 +15,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#10323a", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#1b39c9", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -32,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LanguageProvider>
           <SiteHeader />
           <OfflineSync />
-          <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6">
+          <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
             {children}
           </main>
         </LanguageProvider>

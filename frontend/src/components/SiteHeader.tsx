@@ -8,22 +8,23 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 const links = [
   { href: "/exam", label: "nav.exam" as Key },
   { href: "/test", label: "nav.test" as Key },
-  { href: "/validation", label: "nav.validation" as Key },
   { href: "/demo", label: "nav.demo" as Key },
+  { href: "/validation", label: "nav.validation" as Key },
 ];
 
 export function SiteHeader() {
   const { t } = useI18n();
   const path = usePathname();
   return (
-    <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-      <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-ink">
+    <header className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-6 px-4 pt-3 sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:pb-3">
+      <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 text-2xl font-extrabold tracking-tight text-ink">
         <Mark />
-        MotorPrint
+        <span className="pt-1">MotorPrint</span>
       </Link>
-      <div className="flex flex-wrap items-center gap-2">
-      <nav aria-label={t("nav.main")}>
-        <ul className="flex flex-wrap gap-1">
+      <LanguageSwitcher />
+      {/* On a phone the links take their own row and scroll sideways, so the header never wraps into a block. */}
+      <nav aria-label={t("nav.main")} className="col-span-2 -mx-4 overflow-x-auto px-4 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mx-0 lg:justify-self-end lg:px-0">
+        <ul className="flex justify-between gap-3 whitespace-nowrap text-[0.9375rem] sm:justify-start sm:gap-7 sm:text-lg">
           {links.map((l) => {
             const active = path === l.href;
             return (
@@ -31,8 +32,8 @@ export function SiteHeader() {
                 <Link
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center rounded-lg px-3 text-[0.95rem] font-semibold ${
-                    active ? "bg-ink text-white" : "text-slate hover:bg-mist hover:text-ink"
+                  className={`inline-flex min-h-12 items-center border-b-4 pt-1 font-semibold ${
+                    active ? "border-pen text-ink" : "border-transparent text-slate hover:border-line hover:text-ink"
                   }`}
                 >
                   {t(l.label)}
@@ -42,24 +43,18 @@ export function SiteHeader() {
           })}
         </ul>
       </nav>
-      <LanguageSwitcher />
-      </div>
     </header>
   );
 }
 
-function Mark() {
+/** Two fingertips and the distance between them: the thing MotorPrint measures. */
+export function Mark() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-8 w-8">
-      <rect width="32" height="32" rx="9" fill="#10323a" />
-      <path
-        d="M5 19h4l2-7 3 12 3-15 3 13 2-5h5"
-        fill="none"
-        stroke="#e0a526"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-9 w-9">
+      <rect width="32" height="32" rx="6" fill="#1b39c9" />
+      <path d="M10 22 22 10" stroke="#ffd233" strokeWidth="2.6" strokeDasharray="2.6 3" />
+      <circle cx="10" cy="22" r="4.4" fill="#fff" />
+      <circle cx="22" cy="10" r="4.4" fill="#fff" />
     </svg>
   );
 }

@@ -15,6 +15,7 @@ import { handScalePx, judge, pinchDistance, type LiveQuality } from "@/lib/exam/
 import { canSpeak, speak, stopSpeaking } from "@/lib/exam/speech";
 import { SPEECH_LANG, useI18n } from "@/lib/i18n";
 import { localizeProblem } from "@/lib/i18n-errors";
+import { MovementDemo } from "./MovementDemo";
 import { ResultCard } from "./ResultCard";
 
 type Phase = "intro" | "starting" | "error" | "preview" | "countdown" | "recording" | "analyzing" | "result";
@@ -368,7 +369,8 @@ export function TapExam() {
               speechOk={speechOk}
             />
           </div>
-          <div className="flex flex-col justify-end gap-4">
+          <div className="flex flex-col justify-between gap-4">
+            <MovementDemo task="tap" hand={hand} />
             {phase === "error" && shownError ? (
               <Alert title={shownError.title} action={<Button onClick={startCamera}>{t("common.tryAgain")}</Button>}>
                 {shownError.help}
@@ -377,7 +379,7 @@ export function TapExam() {
             {phase === "starting" ? (
               <Spinner label={t("exam.cameraReady")} />
             ) : phase !== "error" ? (
-              <Button onClick={startCamera} className="w-full sm:w-auto">
+              <Button onClick={startCamera} className="w-full">
                 {t("test.turnOn")}
               </Button>
             ) : null}
@@ -388,7 +390,7 @@ export function TapExam() {
 
       {/* Camera stage: always mounted so the video element exists when the stream starts. */}
       <div className={cameraOn || phase === "starting" ? "grid gap-5 lg:grid-cols-[1.35fr_1fr]" : "hidden"}>
-        <div className="on-panel relative overflow-hidden rounded-[var(--radius-panel)] bg-panel">
+        <div className="on-panel relative self-start overflow-hidden rounded-[var(--radius-panel)] bg-panel">
           <div className="relative aspect-[4/3] w-full">
             <video
               ref={videoRef}
@@ -402,7 +404,7 @@ export function TapExam() {
             {phase === "countdown" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-panel/70 p-6 text-center text-white">
                 <p className="max-w-md text-xl font-bold sm:text-2xl">{t("task.tap.say")}</p>
-                <p className="font-mono text-8xl font-medium text-signal" aria-hidden="true">
+                <p className="font-mono text-9xl font-extrabold text-signal" aria-hidden="true">
                   {countdown}
                 </p>
               </div>
@@ -426,7 +428,7 @@ export function TapExam() {
               <div>
                 <p className="text-[0.95rem] text-white/80">{t("test.tapsCounted")}</p>
                 {/* Not a live region: it changes several times a second. A throttled summary is announced instead. */}
-                <p aria-live="off" className="font-mono text-7xl font-medium leading-none text-signal sm:text-8xl">
+                <p aria-live="off" className="font-mono text-8xl font-extrabold leading-[0.85] text-signal sm:text-9xl">
                   <span key={tapCount} className={`inline-block ${tapCount ? "count-pop" : ""}`}>
                     {tapCount}
                   </span>
@@ -437,7 +439,7 @@ export function TapExam() {
               </div>
               <div className="text-right">
                 <p className="text-[0.95rem] text-white/80">{recordingNow ? t("exam.secondsLeft") : t("test.length")}</p>
-                <p className="font-mono text-4xl font-medium leading-none">{recordingNow ? secondsLeft : durationS}</p>
+                <p className="font-mono text-5xl font-extrabold leading-none">{recordingNow ? secondsLeft : durationS}</p>
               </div>
             </div>
             <canvas ref={traceRef} aria-hidden="true" className="h-28 w-full rounded-lg" />
@@ -516,9 +518,9 @@ export function TapExam() {
           />
           <div aria-live="polite" className="mt-4">
             {save.state === "saved" && save.patientId ? (
-              <p className="rounded-[var(--radius-control)] bg-mist px-4 py-3">
+              <p className="rounded-[var(--radius-control)] bg-wash px-4 py-3">
                 {t("test.savedNote")}{" "}
-                <Link className="font-semibold text-teal underline underline-offset-4" href={`/patients/${encodeURIComponent(save.patientId)}`}>
+                <Link className="font-semibold text-pen underline underline-offset-4" href={`/patients/${encodeURIComponent(save.patientId)}`}>
                   {t("test.openRecord")}
                 </Link>
               </p>
@@ -541,7 +543,7 @@ function QualityPanel({ quality, delegate, t }: { quality: LiveQuality | null; d
   const ok = !!quality?.ok;
   return (
     <div
-      className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 ${ok ? "border-teal bg-mist" : "border-signal bg-signal-soft"}`}
+      className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 ${ok ? "border-pen bg-wash" : "border-signal bg-signal-soft"}`}
     >
       <p className="font-semibold" aria-live="polite">
         {quality ? t(`quality.${quality.code}`, { fps: Math.round(quality.fps) }) : t("quality.looking")}
@@ -578,7 +580,7 @@ function FramingGuide({ ok, active }: { ok: boolean; active: boolean }) {
         height="220"
         rx="28"
         fill="none"
-        stroke={ok ? "#5fd3b5" : "#ffffff"}
+        stroke={ok ? "#ffd233" : "#ffffff"}
         strokeOpacity={ok ? 0.95 : 0.7}
         strokeWidth="3"
         strokeDasharray={ok ? "0" : "10 8"}
@@ -609,7 +611,7 @@ function Options({
 }) {
   const { t } = useI18n();
   const pill =
-    "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-line bg-card px-3 font-semibold text-ink has-[:checked]:border-teal has-[:checked]:bg-mist has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-teal";
+    "flex min-h-14 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border-2 border-line bg-card px-3 font-semibold text-ink has-[:checked]:border-pen has-[:checked]:bg-pen has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-pen";
   return (
     <div className={`flex flex-col ${compact ? "gap-3" : "gap-4"}`}>
       <fieldset className="flex flex-col gap-2">
@@ -643,7 +645,7 @@ function Options({
       </fieldset>
       {speechOk ? (
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
-          <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} className="h-5 w-5 accent-teal" />
+          <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} className="h-5 w-5 accent-pen" />
           {t("exam.voiceToggle")}
         </label>
       ) : null}

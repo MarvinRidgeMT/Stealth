@@ -9,9 +9,9 @@ type T = ReturnType<typeof useI18n>["t"];
 
 function Measure({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="flex flex-col gap-1 border-t border-line pt-3">
+    <div className="flex flex-col gap-1 border-t-2 border-ink pt-3">
       <dt className="text-[0.95rem] text-slate">{label}</dt>
-      <dd className="font-mono text-3xl font-medium text-ink">{value}</dd>
+      <dd className="font-mono text-5xl font-extrabold text-ink">{value}</dd>
       <dd className="text-[0.95rem] text-slate">{note}</dd>
     </div>
   );
@@ -56,12 +56,12 @@ export function SeriesSketch({ analysis }: { analysis: Analysis }) {
     .filter(Boolean)
     .join(" L");
   return (
-    <figure className="on-panel rounded-[var(--radius-control)] bg-panel p-3">
+    <figure className="border-t border-white/35 pt-3">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={tr("result.sketchLabel", { n: analysis.events.length })}>
         {analysis.events.map((e, i) => (
-          <line key={i} x1={X(e.t)} x2={X(e.t)} y1={2} y2={H - 2} stroke="#e0a526" strokeOpacity="0.35" />
+          <line key={i} x1={X(e.t)} x2={X(e.t)} y1={2} y2={H - 2} stroke="#ffd233" strokeOpacity="0.35" />
         ))}
-        <path d={`M${d}`} fill="none" stroke="#e0a526" strokeWidth="2" strokeLinejoin="round" />
+        <path d={`M${d}`} fill="none" stroke="#ffd233" strokeWidth="2" strokeLinejoin="round" />
       </svg>
       <figcaption className="mt-1 text-sm text-white/75">{tr("result.sketchCaption")}</figcaption>
     </figure>
@@ -84,12 +84,24 @@ export function ResultCard({
   const f = tapFeatures(analysis);
   const q = analysis.quality;
   return (
-    <section aria-labelledby="result-title" className="flex flex-col gap-6 rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7">
+    <section aria-labelledby="result-title" className="flex flex-col gap-7">
+      <div className="bleed on-panel flex flex-col gap-6 bg-panel py-8 text-white">
       <div className="flex flex-col gap-1">
-        <h2 id="result-title" tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">
+        <h2 id="result-title" tabIndex={-1} className="text-4xl font-extrabold sm:text-5xl">
           {t("result.title", { hand: handLabel })}
         </h2>
-        <p className="text-slate">{t("result.notScore")}</p>
+        <p className="text-lg">{t("result.notScore")}</p>
+      </div>
+      <div className="grid items-end gap-x-12 gap-y-4 md:grid-cols-[auto_1fr]">
+        {f ? (
+          <p>
+            <span className="block text-lg font-semibold">{t("result.taps")}</span>
+            <span className="block font-mono text-9xl font-extrabold leading-[0.85] text-signal">{f.tapCount}</span>
+            <span className="mt-2 block">{t("result.tapsNote", { rate: fmt.num(f.rateHz) })}</span>
+          </p>
+        ) : null}
+        <SeriesSketch analysis={analysis} />
+      </div>
       </div>
 
       {!q.ok ? (
@@ -115,8 +127,7 @@ export function ResultCard({
       ) : null}
 
       {f ? (
-        <dl className="grid gap-5 sm:grid-cols-2">
-          <Measure label={t("result.taps")} value={String(f.tapCount)} note={t("result.tapsNote", { rate: fmt.num(f.rateHz) })} />
+        <dl className="grid gap-x-10 gap-y-6 md:grid-cols-3">
           <Measure
             label={t("result.speed")}
             value={`${fmt.num(f.rateHz)}/s`}
@@ -132,8 +143,6 @@ export function ResultCard({
       ) : (
         <p>{t("result.noTapSummary")}</p>
       )}
-
-      <SeriesSketch analysis={analysis} />
 
       <p className="text-[0.95rem] text-slate">
         {t("result.quality", { fps: Math.round(q.fps), pct: fmt.pct(q.coverage) })}

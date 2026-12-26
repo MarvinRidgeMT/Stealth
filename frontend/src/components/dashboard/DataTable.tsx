@@ -7,7 +7,7 @@ export function ChartDataTable({ caption, cols, rows }: { caption: string; cols:
   if (!rows.length) return null;
   return (
     <details className="text-sm">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-teal underline underline-offset-4">{t("chart.showTable")}</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-pen underline underline-offset-4">{t("chart.showTable")}</summary>
       <div className="mt-2 max-h-72 overflow-auto rounded-[var(--radius-control)] border border-line" tabIndex={0} role="region" aria-label={caption}>
         <table className="w-full text-left">
           <caption className="sr-only">{caption}</caption>

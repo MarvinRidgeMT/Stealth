@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, ButtonLink, Card, Spinner } from "@/components/ui";
+import { Alert, Button, ButtonLink, Section, Spinner } from "@/components/ui";
 import { addDose, ApiError, listDoses, type Dose } from "@/lib/api";
 import { fmt } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -56,12 +56,7 @@ export function DoseLog({ patientId, onLogged, readOnly = false }: { patientId: 
   }
 
   return (
-    <Card labelledBy="dose-title" className="flex flex-col gap-4">
-      <h2 id="dose-title" className="text-xl font-bold">
-        {t("dose.title")}
-      </h2>
-      <p className="text-slate">{t("dose.lead")}</p>
-
+    <Section id="dose-title" title={t("dose.title")} lead={t("dose.lead")}>
       {readOnly ? null : (
       <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
         <div className="flex flex-col gap-3">
@@ -112,7 +107,7 @@ export function DoseLog({ patientId, onLogged, readOnly = false }: { patientId: 
         {busy ? <Spinner label={t("dose.logging")} /> : null}
         {err ? <Alert title={t("dose.notLogged")}>{err}</Alert> : null}
         {logged && !busy && !err ? (
-          <div className="flex flex-col gap-3 rounded-[var(--radius-control)] bg-mist px-4 py-3">
+          <div className="flex flex-col gap-3 rounded-[var(--radius-control)] bg-wash px-4 py-3">
             <p className="font-semibold">{t("dose.logged", { when: fmt.dateTime(logged.toISOString()) })}</p>
             <p>
               {t("dose.reminder", {
@@ -149,6 +144,6 @@ export function DoseLog({ patientId, onLogged, readOnly = false }: { patientId: 
           </ul>
         )}
       </div>
-    </Card>
+    </Section>
   );
 }

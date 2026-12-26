@@ -1,10 +1,11 @@
 "use client";
-import { analyze, SYNTHETIC_LABEL, synthRecording } from "@motorprint/core";
+import { analyze, QUALITY, SYNTHETIC_LABEL, synthRecording } from "@motorprint/core";
 import { useCallback, useEffect, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { SyntheticBadge } from "@/components/SyntheticBadge";
 import { ServerValidation } from "@/components/ServerValidation";
-import { Button, Spinner, Stat } from "@/components/ui";
+import { CounterLab } from "@/components/sample/CounterLab";
+import { Button, Section, Spinner, Stat } from "@/components/ui";
 import { tapFeatures } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
@@ -51,32 +52,31 @@ export default function ValidationPage() {
     run();
   }, [run]);
 
-  const abs = rows.map((r) => Math.abs(r.err));
+  // The headline covers camera speeds the live test accepts; the slower one is reported on its own line below.
+  const usable = rows.filter((r) => r.fps >= QUALITY.minFps);
+  const slow = rows.filter((r) => r.fps < QUALITY.minFps).map((r) => Math.abs(r.err));
+  const abs = usable.map((r) => Math.abs(r.err));
   const mae = abs.length ? abs.reduce((a, b) => a + b, 0) / abs.length : NaN;
   const maxErr = abs.length ? Math.max(...abs) : NaN;
   const within1 = abs.length ? abs.filter((e) => e <= 1).length / abs.length : NaN;
   const done = !running && rows.length > 0;
 
   return (
-    <div className="flex flex-col gap-8 pt-4">
-      <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-3xl font-extrabold sm:text-4xl">{t("val.title")}</h1>
-        <p className="text-lg text-slate">{t("val.lead")}</p>
-      </div>
+    <div className="flex flex-col gap-12">
+      <CounterLab />
 
-      <section aria-labelledby="bench-title" className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="bench-title" className="text-xl font-bold">
-            {t("val.bench")}
-          </h2>
-          <SyntheticBadge />
-        </div>
-
+      <Section id="bench-title" title={t("val.bench")} lead={t("val.lead")} aside={<SyntheticBadge />}>
+        <h3 className="text-xl font-bold">{t("val.accepted", { fps: Math.max(...FPS) })}</h3>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-live="polite">
           <Stat label={t("val.avgErr")} value={Number.isFinite(mae) ? t("val.taps", { n: mae.toFixed(2) }) : "–"} />
           <Stat label={t("val.maxErr")} value={Number.isFinite(maxErr) ? t("val.taps", { n: maxErr }) : "–"} />
-          <Stat label={t("val.within1")} value={Number.isFinite(within1) ? t("val.pctOf", { pct: Math.round(within1 * 100), n: rows.length }) : "–"} />
+          <Stat label={t("val.within1")} value={Number.isFinite(within1) ? t("val.pctOf", { pct: Math.round(within1 * 100), n: usable.length }) : "–"} />
         </dl>
+        {done && slow.length ? (
+          <p className="max-w-[62ch]">
+            {t("val.slowLine", { fps: Math.min(...FPS), avg: (slow.reduce((a, b) => a + b, 0) / slow.length).toFixed(1), max: Math.max(...slow) })}
+          </p>
+        ) : null}
 
         <div className="flex items-center gap-4">
           <Button variant="secondary" onClick={run} disabled={running}>
@@ -124,7 +124,7 @@ export default function ValidationPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </Section>
 
       <ServerValidation />
 

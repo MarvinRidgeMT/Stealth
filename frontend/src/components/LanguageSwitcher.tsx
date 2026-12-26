@@ -6,7 +6,7 @@ export function LanguageSwitcher() {
   const { lang, setLang, t } = useI18n();
   return (
     <label className="inline-flex min-h-11 items-center gap-2 text-[0.95rem] font-semibold text-slate">
-      <span>{t("lang.label")}</span>
+      <span className="sr-only sm:not-sr-only">{t("lang.label")}</span>
       <select
         value={lang}
         onChange={(e) => setLang(e.target.value as typeof lang)}

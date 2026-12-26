@@ -7,9 +7,9 @@ export type TrendPoint = { t: number; left?: number | null; right?: number | nul
 
 // Hands differ by hue and dash. Both colors reach 3:1+ against white (non-text contrast).
 const SERIES = [
-  { key: "right", name: "chart.rightHand" as Key, color: "#0e6e66", dash: undefined },
-  { key: "left", name: "chart.leftHand" as Key, color: "#9a6400", dash: "6 4" },
-  { key: "any", name: "chart.anyHand" as Key, color: "#4a6168", dash: "2 3" },
+  { key: "right", name: "chart.rightHand" as Key, color: "#1b39c9", dash: undefined },
+  { key: "left", name: "chart.leftHand" as Key, color: "#a8480a", dash: "6 4" },
+  { key: "any", name: "chart.anyHand" as Key, color: "#47557f", dash: "2 3" },
 ] as const;
 
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -24,9 +24,9 @@ export function TrendChart({ data, title, unit }: { data: TrendPoint[]; title: s
       <div className="h-64 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
-            <CartesianGrid stroke="#cbd8d6" strokeDasharray="2 4" vertical={false} />
-            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={day} stroke="#4a6168" fontSize={13} />
-            <YAxis stroke="#4a6168" fontSize={13} width={48} label={{ value: unit, angle: -90, position: "insideLeft", fill: "#4a6168", fontSize: 13 }} />
+            <CartesianGrid stroke="#c5d2f5" strokeDasharray="2 4" vertical={false} />
+            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={day} stroke="#47557f" fontSize={14} />
+            <YAxis stroke="#47557f" fontSize={14} width={48} label={{ value: unit, angle: -90, position: "insideLeft", fill: "#47557f", fontSize: 14 }} />
             <Tooltip
               labelFormatter={(t) =>
                 new Date(Number(t)).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })

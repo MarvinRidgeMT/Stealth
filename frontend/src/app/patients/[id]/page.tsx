@@ -8,7 +8,10 @@ import { ChangesTable } from "@/components/dashboard/ChangesTable";
 import { DoseLog } from "@/components/dashboard/DoseLog";
 import { DoseResponseChart } from "@/components/dashboard/DoseResponseChart";
 import { IndexChart } from "@/components/dashboard/IndexChart";
-import { Alert, Button, ButtonLink, Card, Spinner } from "@/components/ui";
+import { CompareChecks } from "@/components/dashboard/CompareChecks";
+import { DayTimeline } from "@/components/dashboard/DayTimeline";
+import { Glance } from "@/components/dashboard/Glance";
+import { Alert, Button, ButtonLink, Section, Spinner } from "@/components/ui";
 import {
   ApiError,
   getDoseResponse,
@@ -23,7 +26,7 @@ import {
 import { fmt, tapFeatures } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Key } from "@/lib/i18n-strings";
-import type { TapFeatures } from "@motorprint/core";
+import { SYNTHETIC_LABEL, type TapFeatures } from "@motorprint/core";
 
 type Part<T> = { state: "loading" } | { state: "error"; msg: string } | { state: "ready"; data: T };
 const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -60,6 +63,7 @@ export default function PatientPage() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [summary, setSummary] = useState<Part<Summary>>({ state: "loading" });
   const [showAll, setShowAll] = useState(false);
+  const [doseVersion, setDoseVersion] = useState(0); // bumped when a dose is logged, so the day view reloads
   const [dr, setDr] = useState<Part<DoseResponse>>({ state: "loading" });
 
   const fetchAnalytics = useCallback(async () => {
@@ -83,6 +87,11 @@ export default function PatientPage() {
     void fetchAnalytics();
   }, [fetchAll, fetchAnalytics]);
 
+  const onLogged = useCallback(() => {
+    setDoseVersion((v) => v + 1);
+    void fetchAnalytics();
+  }, [fetchAnalytics]);
+
   const rows = useMemo(() => (load.state === "ready" ? toRows(load.sessions) : []), [load]);
   const rateTrend = trendOf(rows, (f) => f.rateHz, 2);
   const ampTrend = trendOf(rows, (f) => f.meanAmplitude, 3);
@@ -95,22 +104,30 @@ export default function PatientPage() {
   const excluded = summary.state === "ready" ? (summary.data.excluded_quality?.sessions || summary.data.excluded_quality?.analyses || 0) : 0;
 
   return (
-    <div className="flex flex-col gap-6 pt-4">
-      <div className="flex flex-col gap-3">
-        {synthetic ? <SyntheticBadge /> : null}
-        <h1 className="text-3xl font-extrabold sm:text-4xl">{name ? name : t("dash.title")}</h1>
-        <p className="max-w-2xl text-lg text-slate">{t("dash.lead")}</p>
-        {synthetic ? (
-          <p className="max-w-2xl rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3 font-semibold">
-            {t("dash.syntheticBanner")}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink href={`/patients/${encodeURIComponent(id)}/report`}>{t("dash.openReport")}</ButtonLink>
-          <ButtonLink href="/exam" variant="secondary">
-            {t("dash.startFull")}
-          </ButtonLink>
+    <div className="flex flex-col gap-12">
+      <div className="bleed on-panel flex flex-col gap-6 bg-panel py-8 text-white sm:py-10">
+        <div className="grid items-end gap-x-10 gap-y-5 lg:grid-cols-[1fr_auto]">
+          <div className="flex flex-col gap-2">
+            {synthetic ? <SyntheticBadge /> : null}
+            <h1 className="text-4xl font-extrabold sm:text-5xl">{name ? name.replace(` (${SYNTHETIC_LABEL})`, "") : t("dash.title")}</h1>
+            <p className="max-w-2xl text-lg">{synthetic ? t("dash.syntheticBanner") : t("dash.lead")}</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href={`/patients/${encodeURIComponent(id)}/report`} variant="signal">
+              {t("dash.openReport")}
+            </ButtonLink>
+            <ButtonLink href="/exam" variant="outline">
+              {t("dash.startFull")}
+            </ButtonLink>
+          </div>
         </div>
+        {load.state === "ready" && !empty ? (
+          <Glance
+            summary={summary.state === "ready" ? summary.data : null}
+            dr={dr.state === "ready" ? dr.data : null}
+            checks={load.sessions.length}
+          />
+        ) : null}
       </div>
 
       {load.state === "loading" ? <Spinner label={t("dash.loading")} /> : null}
@@ -122,7 +139,7 @@ export default function PatientPage() {
       ) : null}
 
       {empty ? (
-        <section className="flex flex-col items-start gap-4 rounded-[var(--radius-panel)] border border-dashed border-line bg-card p-6">
+        <section className="flex flex-col items-start gap-4">
           <h2 className="text-xl font-bold">{t("dash.empty")}</h2>
           <p className="text-slate">{t("dash.emptyHelp")}</p>
           <ButtonLink href="/test">{t("dash.startTap")}</ButtonLink>
@@ -130,13 +147,7 @@ export default function PatientPage() {
       ) : null}
 
       {load.state === "ready" && !empty ? (
-        <Card labelledBy="index-title" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 id="index-title" className="text-xl font-bold">
-              {t("dash.indexTitle")}
-            </h2>
-            <p className="text-slate">{t("dash.indexLead")}</p>
-          </div>
+        <Section id="index-title" title={t("dash.indexTitle")} lead={t("dash.indexLead")}>
           {summary.state === "loading" ? <Spinner label={t("dash.summaryLoading")} /> : null}
           {summary.state === "error" ? (
             <Alert title={t("dash.summaryFail")} action={<Button onClick={fetchAnalytics}>{t("common.tryAgain")}</Button>}>
@@ -159,7 +170,7 @@ export default function PatientPage() {
                   {excluded === 1 ? t("dash.excluded1") : t("dash.excluded", { n: excluded })}
                 </p>
               ) : null}
-              <h3 className="text-lg font-bold">{t("dash.whatChanged")}</h3>
+              <h3 className="text-2xl font-extrabold">{t("dash.whatChanged")}</h3>
               {summary.data.changes?.length ? (
                 <ChangesTable changes={summary.data.changes} doseMatching={summary.data.dose_matching} />
               ) : (
@@ -167,14 +178,20 @@ export default function PatientPage() {
               )}
             </>
           ) : null}
-        </Card>
+        </Section>
       ) : null}
 
       {load.state === "ready" && !empty ? (
-        <Card labelledBy="dr-title" className="flex flex-col gap-4">
-          <h2 id="dr-title" className="text-xl font-bold">
-            {t("dash.drTitle")}
-          </h2>
+        <DayTimeline
+          patientId={id}
+          series={summary.state === "ready" ? (summary.data.index_series ?? []) : []}
+          dr={dr.state === "ready" ? dr.data : null}
+          version={doseVersion}
+        />
+      ) : null}
+
+      {load.state === "ready" && !empty ? (
+        <Section id="dr-title" title={t("dash.drTitle")}>
           {dr.state === "loading" ? <Spinner label={t("dash.drLoading")} /> : null}
           {dr.state === "error" ? (
             <Alert title={t("dash.drFail")} action={<Button onClick={fetchAnalytics}>{t("common.tryAgain")}</Button>}>
@@ -185,28 +202,23 @@ export default function PatientPage() {
           {dr.state === "ready" && dr.data.points.length < 3 ? (
             <p className="text-slate">{t("dash.drEmpty")}</p>
           ) : null}
-        </Card>
+        </Section>
       ) : null}
 
+      {load.state === "ready" && !empty ? <CompareChecks sessions={load.sessions} summary={summary.state === "ready" ? summary.data : null} /> : null}
+
       {/* The synthetic demo patient is read-only on the server (403), so no logging form there. */}
-      {load.state === "ready" ? <DoseLog patientId={id} onLogged={fetchAnalytics} readOnly={synthetic} /> : null}
+      {load.state === "ready" ? <DoseLog patientId={id} onLogged={onLogged} readOnly={synthetic} /> : null}
 
       {isHD && extraTrend.length ? (
-        <Card labelledBy="hd-title" className="flex flex-col gap-3">
-          <h2 id="hd-title" className="text-xl font-bold">
-            {t("dash.hdTitle")}
-          </h2>
-          <p className="max-w-2xl text-slate">{t("dash.hdLead")}</p>
+        <Section id="hd-title" title={t("dash.hdTitle")} lead={t("dash.hdLead")}>
           <TrendChart data={extraTrend} title={t("dash.hdChart")} unit={t("dash.hdUnit")} />
-        </Card>
+        </Section>
       ) : null}
 
       {load.state === "ready" && !empty ? (
         <>
-          <section aria-labelledby="trend-title" className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-line bg-card p-5 sm:p-7">
-            <h2 id="trend-title" className="text-xl font-bold">
-              {t("dash.trendTitle")}
-            </h2>
+          <Section id="trend-title" title={t("dash.trendTitle")} lead={t("dash.lead")}>
             {rateTrend.length ? (
               <div className="grid gap-6 lg:grid-cols-2">
                 <TrendChart data={rateTrend} title={t("dash.rateChart")} unit={t("dash.rateUnit")} />
@@ -215,12 +227,9 @@ export default function PatientPage() {
             ) : (
               <p className="text-slate">{t("dash.noTrend")}</p>
             )}
-          </section>
+          </Section>
 
-          <section aria-labelledby="list-title" className="flex flex-col gap-3">
-            <h2 id="list-title" className="text-xl font-bold">
-              {t("dash.listTitle")}
-            </h2>
+          <Section id="list-title" title={t("dash.listTitle")}>
             <div
               className="overflow-x-auto rounded-[var(--radius-panel)] border border-line bg-card"
               tabIndex={0}
@@ -263,7 +272,7 @@ export default function PatientPage() {
                 {showAll ? t("dash.showNewest") : t("dash.showAll", { n: rows.length })}
               </Button>
             ) : null}
-          </section>
+          </Section>
         </>
       ) : null}
 

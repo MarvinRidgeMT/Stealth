@@ -35,8 +35,8 @@ export function IndexChart({ series, mdc, windowH }: { series: IndexPoint[]; mdc
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart margin={{ top: 8, right: 16, bottom: 4, left: 4 }}>
             <CartesianGrid stroke={CHART.line} strokeDasharray="2 4" vertical={false} />
-            {band ? <ReferenceArea y1={-band} y2={band} fill={CHART.mist} fillOpacity={0.9} ifOverflow="extendDomain" /> : null}
-            <ReferenceLine y={0} stroke={CHART.slate} strokeDasharray="4 3" label={{ value: t("chart.usual0"), position: "insideTopLeft", fill: CHART.slate, fontSize: CHART.font }} />
+            {band ? <ReferenceArea y1={-band} y2={band} fill={CHART.wash} fillOpacity={0.9} ifOverflow="extendDomain" /> : null}
+            <ReferenceLine y={0} stroke={CHART.slate} strokeDasharray="4 3" label={{ value: t("chart.usual0"), position: "insideBottomRight", fill: CHART.slate, fontSize: CHART.font }} />
             <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={day} stroke={CHART.slate} fontSize={CHART.font} />
             <YAxis stroke={CHART.slate} fontSize={CHART.font} width={44} />
             <Tooltip
@@ -45,21 +45,21 @@ export function IndexChart({ series, mdc, windowH }: { series: IndexPoint[]; mdc
             />
             {offWindow.length ? <Scatter data={offWindow} dataKey="index" fill="#ffffff" stroke={CHART.slate} strokeOpacity={0.6} isAnimationActive={false} name={t("chart.offWindowShort")} /> : null}
             {quick.length ? <Scatter data={quick} dataKey="index" fill={CHART.slate} fillOpacity={0.55} isAnimationActive={false} name={t("dash.kindQuick")} /> : null}
-            <Line data={full.length ? full : data} dataKey="index" type="linear" stroke={CHART.teal} strokeWidth={2.5} dot={{ r: 4, fill: CHART.teal }} isAnimationActive={false} name={t("dash.kindFull")} />
+            <Line data={full.length ? full : data} dataKey="index" type="linear" stroke={CHART.pen} strokeWidth={2.5} dot={{ r: 4, fill: CHART.pen }} isAnimationActive={false} name={t("dash.kindFull")} />
             {outside.length ? <Scatter data={outside} dataKey="index" fill={CHART.alert} shape="diamond" isAnimationActive={false} name={t("chart.normalBand")} /> : null}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <figcaption className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate">
         <span className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className="inline-block h-1 w-5 rounded-full bg-teal" /> {t("chart.fullChecks")}
+          <span aria-hidden="true" className="inline-block h-1 w-5 rounded-full bg-pen" /> {t("chart.fullChecks")}
         </span>
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-slate/60" />{" "}
           {win && offWindow.length ? t("chart.quickChecksWindow", { lo: win.lo, hi: win.hi }) : t("chart.quickChecks")}
         </span>
         <span className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className="inline-block h-3 w-5 rounded-sm bg-mist ring-1 ring-line" /> {t("chart.normalBand")}
+          <span aria-hidden="true" className="inline-block h-3 w-5 rounded-sm bg-wash ring-1 ring-line" /> {t("chart.normalBand")}
         </span>
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="inline-block h-3 w-3 rotate-45 bg-alert" /> {t("chart.outside", { n: outside.length })}

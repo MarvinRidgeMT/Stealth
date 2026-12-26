@@ -100,10 +100,10 @@ export function ExamSummary({
         </div>
         <div aria-live="polite">
           {save.state === "saved" ? (
-            <p className="rounded-[var(--radius-control)] bg-mist px-4 py-3">
+            <p className="rounded-[var(--radius-control)] bg-wash px-4 py-3">
               {t("summary.saved")}{" "}
               {save.patientId ? (
-                <Link className="font-semibold text-teal underline underline-offset-4" href={`/patients/${save.patientId}`}>
+                <Link className="font-semibold text-pen underline underline-offset-4" href={`/patients/${save.patientId}`}>
                   {t("summary.open")}
                 </Link>
               ) : null}

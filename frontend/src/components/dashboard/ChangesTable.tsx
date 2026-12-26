@@ -28,7 +28,7 @@ export function ChangesTable({ changes, doseMatching }: { changes: Change[]; dos
           </ul>
         </div>
       ) : (
-        <p className="rounded-[var(--radius-control)] bg-mist px-4 py-3">{t("chg.none")}</p>
+        <p className="rounded-[var(--radius-control)] bg-wash px-4 py-3">{t("chg.none")}</p>
       )}
       {doseMatching?.note ? (
         <p lang="en" className="text-[0.95rem] text-slate">

@@ -131,17 +131,17 @@ export default function ReportPage() {
   const aiWritten = report?.generated_by && report.generated_by !== "template";
 
   return (
-    <div className="flex flex-col gap-6 pt-4">
-      <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3 pt-6 sm:pt-10">
         {synthetic ? <SyntheticBadge /> : null}
         <p>
-          <Link href={`/patients/${encodeURIComponent(id)}`} className="font-semibold text-teal underline underline-offset-4 hover:text-teal-deep">
+          <Link href={`/patients/${encodeURIComponent(id)}`} className="font-semibold text-pen underline underline-offset-4 hover:text-pen-deep">
             {t("report.back")}
           </Link>
         </p>
-        <h1 className="text-3xl font-extrabold sm:text-4xl">
+        <h1 className="text-4xl font-extrabold sm:text-5xl">
           {t("report.title")}
-          {name ? `: ${name}` : ""}
+          {name ? `: ${name.replace(` (${SYNTHETIC_LABEL})`, "")}` : ""}
         </h1>
         <p className="max-w-2xl text-lg text-slate">{t("report.lead")}</p>
       </div>
@@ -156,7 +156,7 @@ export default function ReportPage() {
       {report ? (
         <>
           <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
-            <div className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 ${allVerified ? "border-teal bg-mist" : "border-alert bg-alert-soft"}`}>
+            <div className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 ${allVerified ? "border-pen bg-wash" : "border-alert bg-alert-soft"}`}>
               <p className="text-xl font-bold" aria-live="polite">
                 {t("report.verified", { v: report.verified_count, n: report.total_claims })}
               </p>
@@ -180,7 +180,7 @@ export default function ReportPage() {
             </div>
           </div>
           <div aria-live="polite">
-            {regen.state === "done" ? <p className="rounded-[var(--radius-control)] bg-mist px-4 py-3">{t("report.regenDone")}</p> : null}
+            {regen.state === "done" ? <p className="rounded-[var(--radius-control)] bg-wash px-4 py-3">{t("report.regenDone")}</p> : null}
             {regen.state === "error" ? <p className="rounded-[var(--radius-control)] border-l-4 border-signal bg-signal-soft px-4 py-3">{regen.msg}</p> : null}
           </div>
           {fhirState === "error" ? <Alert title={t("report.fhirFail")}>{t("report.fhirFailHelp")}</Alert> : null}
@@ -202,7 +202,7 @@ export default function ReportPage() {
                     tabIndex={tab === x.id ? 0 : -1}
                     onClick={() => setTab(x.id)}
                     onKeyDown={onTabKey}
-                    className={`inline-flex min-h-11 items-center rounded-lg px-4 font-semibold ${tab === x.id ? "bg-ink text-white" : "text-slate hover:bg-mist hover:text-ink"}`}
+                    className={`inline-flex min-h-11 items-center rounded-lg px-4 font-semibold ${tab === x.id ? "bg-pen text-white" : "text-slate hover:bg-wash hover:text-ink"}`}
                   >
                     {t(x.label)}
                   </button>
@@ -232,7 +232,7 @@ export default function ReportPage() {
               <ul className="flex flex-col divide-y divide-line">
                 {claims.map((c, i) => (
                   <li key={i} className="flex gap-3 py-3">
-                    <span aria-hidden="true" className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${c.verified ? "bg-teal text-white" : "bg-alert text-white"}`}>
+                    <span aria-hidden="true" className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${c.verified ? "bg-pen text-white" : "bg-alert text-white"}`}>
                       {c.verified ? (
                         <svg viewBox="0 0 12 12" className="h-3.5 w-3.5">
                           <path d="M2 6.5 5 9l5-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

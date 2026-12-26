@@ -27,6 +27,7 @@ import { buildSteps, isCycleTask, TASK_SECONDS, VOICE_SECONDS, type Hand, type H
 import { SPEECH_LANG, useI18n } from "@/lib/i18n";
 import { localizeProblem } from "@/lib/i18n-errors";
 import { ExamSummary } from "./ExamSummary";
+import { MovementDemo } from "./MovementDemo";
 
 type Phase = "setup" | "starting" | "ready" | "countdown" | "recording" | "analyzing" | "done" | "summary";
 type Problem = { title: string; help: string } | null;
@@ -443,15 +444,15 @@ export function FullExam() {
             </fieldset>
             {speechOk ? (
               <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} className="h-5 w-5 accent-teal" />
+                <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} className="h-5 w-5 accent-pen" />
                 {t("exam.voiceToggle")}
               </label>
             ) : null}
             {voiceOn && speechOk && !langVoice ? <p className="text-sm text-slate">{t("exam.noVoice")}</p> : null}
             <ol className="grid gap-2 text-slate sm:grid-cols-2">
               {(["tap", "openclose", "pronation", "tremor_rest", "tremor_postural", "voice"] as const).map((k, i) => (
-                <li key={k} className="flex gap-3 border-t-2 border-ink pt-2">
-                  <span className="font-mono font-medium text-teal" aria-hidden="true">
+                <li key={k} className="flex gap-3 border-t border-line pt-2">
+                  <span className="font-mono font-medium text-pen" aria-hidden="true">
                     {i + 1}
                   </span>
                   {t(`task.${k}`)}
@@ -459,7 +460,8 @@ export function FullExam() {
               ))}
             </ol>
           </div>
-          <div className="flex flex-col justify-end gap-4">
+          <div className="flex flex-col justify-between gap-4">
+            <MovementDemo task="openclose" hand={choice === "left" ? "left" : "right"} />
             {shownProblem ? (
               <Alert title={shownProblem.title} action={<Button onClick={startCamera}>{t("common.tryAgain")}</Button>}>
                 {shownProblem.help}
@@ -468,7 +470,7 @@ export function FullExam() {
             {phase === "starting" ? (
               <Spinner label={t("exam.cameraReady")} />
             ) : !problem ? (
-              <Button onClick={startCamera} className="w-full sm:w-auto">
+              <Button onClick={startCamera} className="w-full">
                 {t("exam.start")}
               </Button>
             ) : null}
@@ -492,7 +494,7 @@ export function FullExam() {
 
       {/* Camera stage: always mounted so the video element exists when the stream starts. */}
       <div className={cameraStep || phase === "starting" ? "grid gap-5 lg:grid-cols-[1.35fr_1fr]" : "hidden"}>
-        <div className="on-panel relative overflow-hidden rounded-[var(--radius-panel)] bg-panel">
+        <div className="on-panel relative self-start overflow-hidden rounded-[var(--radius-panel)] bg-panel">
           <div className="relative aspect-[4/3] w-full">
             <video ref={videoRef} playsInline muted aria-label={t("exam.videoLabel")} className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             <canvas ref={overlayRef} aria-hidden="true" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
@@ -507,7 +509,8 @@ export function FullExam() {
           </div>
         </div>
         <div className="flex flex-col gap-4">
-          <LivePanel
+          {phase === "ready" && step?.kind === "hand" ? <MovementDemo task={step.task} hand={step.hand} /> : null}
+          {phase === "ready" ? null : <LivePanel
             cycle={!!cycle}
             count={count}
             steady={steady}
@@ -515,9 +518,9 @@ export function FullExam() {
             recording={phase === "recording"}
             labels={{ count: t("exam.count"), seconds: t("exam.secondsLeft"), steadiness: t("exam.steadiness"), steady: t("exam.steady"), some: t("exam.someMovement"), more: t("exam.moreMovement") }}
             soFar={(n) => t("exam.soFar", { n })}
-          />
+          />}
           {quality && (phase === "ready" || active) ? (
-            <p aria-live="polite" className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 font-semibold ${quality.ok ? "border-teal bg-mist" : "border-signal bg-signal-soft"}`}>
+            <p aria-live="polite" className={`rounded-[var(--radius-control)] border-l-4 px-4 py-3 font-semibold ${quality.ok ? "border-pen bg-wash" : "border-signal bg-signal-soft"}`}>
               {t(`quality.${quality.code}`, { fps: Math.round(quality.fps) })}
             </p>
           ) : null}
@@ -547,7 +550,7 @@ export function FullExam() {
               <p className="font-mono text-6xl font-medium leading-none text-signal">pa-ta-ka</p>
               <div className="text-right">
                 <p className="text-[0.95rem] text-white/80">{t("exam.secondsLeft")}</p>
-                <p className="font-mono text-4xl font-medium leading-none">{phase === "recording" ? secondsLeft : VOICE_SECONDS}</p>
+                <p className="font-mono text-5xl font-extrabold leading-none">{phase === "recording" ? secondsLeft : VOICE_SECONDS}</p>
               </div>
             </div>
             {phase === "countdown" ? (
@@ -584,7 +587,7 @@ export function FullExam() {
 }
 
 const PILL =
-  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-line bg-card px-3 text-center font-semibold text-ink has-[:checked]:border-teal has-[:checked]:bg-mist has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-teal";
+  "flex min-h-14 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border-2 border-line bg-card px-3 text-center font-semibold text-ink has-[:checked]:border-pen has-[:checked]:bg-pen has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-pen";
 
 function resultLine(a: Analysis, t: T): string {
   const f = a.features as unknown as Record<string, number>;
@@ -600,7 +603,7 @@ function voiceLine(v: VoiceAnalysis, t: T): string {
 function Countdown({ n }: { n: number }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-panel/70 text-white">
-      <p className="font-mono text-8xl font-medium text-signal" aria-hidden="true">
+      <p className="font-mono text-9xl font-extrabold text-signal" aria-hidden="true">
         {n}
       </p>
     </div>
@@ -659,7 +662,7 @@ function StepActions({
   if (showDone)
     return (
       <div className="flex flex-col gap-3">
-        <p role="status" className="rounded-[var(--radius-control)] bg-mist px-4 py-3">
+        <p role="status" className="rounded-[var(--radius-control)] bg-wash px-4 py-3">
           {resultText}
         </p>
         <Button ref={primaryRef} onClick={onNext} className="w-full">
@@ -710,7 +713,7 @@ function LivePanel({
         {cycle ? (
           <div>
             <p className="text-[0.95rem] text-white/80">{labels.count}</p>
-            <p aria-live="off" className="font-mono text-7xl font-medium leading-none text-signal sm:text-8xl">
+            <p aria-live="off" className="font-mono text-8xl font-extrabold leading-[0.85] text-signal sm:text-9xl">
               <span key={count} className={`inline-block ${count ? "count-pop" : ""}`}>
                 {count}
               </span>
@@ -734,7 +737,7 @@ function LivePanel({
         )}
         <div className="text-right">
           <p className="text-[0.95rem] text-white/80">{labels.seconds}</p>
-          <p className="font-mono text-4xl font-medium leading-none">{recording ? secondsLeft : TASK_SECONDS}</p>
+          <p className="font-mono text-5xl font-extrabold leading-none">{recording ? secondsLeft : TASK_SECONDS}</p>
         </div>
       </div>
     </div>

@@ -5,15 +5,15 @@ import type { Key } from "./i18n-strings";
  * where CSS custom properties are not reliable, so they live here as named constants.
  */
 export const CHART = {
-  ink: "#10323a",
-  slate: "#4a6168",
-  line: "#cbd8d6",
-  teal: "#0e6e66",
-  mist: "#e3eeec",
-  signal: "#e0a526",
-  alert: "#a1341f",
-  leftHand: "#9a6400", // TrendChart's left-hand series (3:1+ on white)
-  font: 13,
+  ink: "#0b1b4d",
+  slate: "#47557f",
+  line: "#c5d2f5",
+  pen: "#1b39c9",
+  wash: "#eaf0fe",
+  signal: "#ffd233",
+  alert: "#b81d38",
+  leftHand: "#a8480a", // TrendChart's left-hand series (3:1+ on white)
+  font: 14,
 } as const;
 
 /** Plain-language names and formats for summary features. */
